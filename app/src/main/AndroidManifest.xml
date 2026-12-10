@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.cantonadong.mycalendar" android:versionCode="9" android:versionName="1.0">
+ <uses-permission android:name="android.permission.INTERNET"/>
+ <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="32"/>
+ <application android:icon="@drawable/calendar_icon" android:label="我的日历" android:theme="@style/CalendarTheme">
+ <activity android:name=".Main" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+ </application>
+</manifest>
