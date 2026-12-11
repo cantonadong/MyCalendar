@@ -3,7 +3,6 @@ import android.app.*;
 import android.os.Bundle;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.icu.util.ChineseCalendar;
 import android.view.*;
 import android.widget.*;
 import java.time.*;
@@ -14,54 +13,88 @@ public class Main extends Activity {
     LocalDate selected=LocalDate.now(),start,end;
     Holidays holidays=new Holidays();
     boolean updating;
-    void refreshHolidays(){
+    void refreshHolidays(){refreshHolidays(true);}
+    // manual=false: silent weekly auto update on launch
+    void refreshHolidays(boolean manual){
         if(updating)return;
         updating=true;
-        Toast.makeText(this,"正在更新 2026–2027 年假期",Toast.LENGTH_SHORT).show();
+        if(manual)Toast.makeText(this,"正在更新 2026–2027 年假期",Toast.LENGTH_SHORT).show();
         new Thread(()->{
             try{
                 Holidays updated=HolidayFeed.refresh(this);
-                runOnUiThread(()->{updating=false;holidays=updated;if(!isDestroyed()){if(tool==0)show();Toast.makeText(this,"三国假期已更新",Toast.LENGTH_SHORT).show();}});
-            }catch(Exception e){runOnUiThread(()->{updating=false;if(!isDestroyed())Toast.makeText(this,"更新失败，继续使用已保存的假期",Toast.LENGTH_LONG).show();});}
+                getSharedPreferences("holidays",0).edit().putLong("updated",System.currentTimeMillis()).apply();
+                runOnUiThread(()->{updating=false;holidays=updated;if(!isDestroyed()){if(tool==0)show();if(manual)Toast.makeText(this,"三国假期已更新",Toast.LENGTH_SHORT).show();}});
+            }catch(Exception e){runOnUiThread(()->{updating=false;if(manual&&!isDestroyed())Toast.makeText(this,"更新失败，继续使用已保存的假期",Toast.LENGTH_LONG).show();});}
         }).start();
     }
-    final ChineseCalendar lunar=new ChineseCalendar(android.icu.util.TimeZone.getTimeZone("Asia/Shanghai"));
-    final String[] months="正 二 三 四 五 六 七 八 九 十 冬 腊".split(" ");
+    final String[] months="正 二 三 四 五 六 七 八 九 十 腊 腊".split(" ");
     final String digits="十一二三四五六七八九";
     final int ink=0xff17201f,green=0xff186457,red=0xffb03a32,paper=0xfff5f7f3;
     LinearLayout page; int tool; boolean backwards; String count="7"; float downX,downY; View grid;
     int dp(int x){return Math.round(getResources().getDisplayMetrics().density*x);}
-    public void onCreate(Bundle s){super.onCreate(s);holidays=HolidayFeed.load(this);if(s!=null){selected=LocalDate.parse(s.getString("date"));tool=s.getInt("tool");start=LocalDate.parse(s.getString("start"));end=LocalDate.parse(s.getString("end"));count=s.getString("count");backwards=s.getBoolean("back");}getWindow().setStatusBarColor(paper);getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);show();}
+    public void onCreate(Bundle s){super.onCreate(s);holidays=HolidayFeed.load(this);if(s!=null){selected=LocalDate.parse(s.getString("date"));tool=s.getInt("tool");start=LocalDate.parse(s.getString("start"));end=LocalDate.parse(s.getString("end"));count=s.getString("count");backwards=s.getBoolean("back");}getWindow().setStatusBarColor(paper);getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);show();
+        if(System.currentTimeMillis()-getSharedPreferences("holidays",0).getLong("updated",0)>7*86400000L)refreshHolidays(false);}
     protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("date",selected.toString());b.putInt("tool",tool);b.putString("start",(start==null?selected:start).toString());b.putString("end",(end==null?selected:end).toString());b.putString("count",count);b.putBoolean("back",backwards);}
-    int field(int f){return lunar.get(f);}
+    String solarText(LocalDate d){return d.getYear()+" 年 "+d.getMonthValue()+" 月 "+d.getDayOfMonth()+" 日";}
+    String lunarDayName(int day){return day==10?"初十":day==20?"二十":day==30?"三十":(day<10?"初":day<20?"十":"廿")+digits.charAt(day%10);}
     String lunarText(LocalDate d,boolean full){
-        lunar.setTimeInMillis(d.atTime(12,0).toInstant(ZoneOffset.ofHours(8)).toEpochMilli());
-        int day=field(5);String month=(field(ChineseCalendar.IS_LEAP_MONTH)==1?"闰":"")+months[field(2)]+"月";
-        String name=day==10?"初十":day==20?"二十":day==30?"三十":(day<10?"初":day<20?"十":"廿")+digits.charAt(day%10);
-        return full?(field(ChineseCalendar.EXTENDED_YEAR)-2637)+"年"+month+name:day==1?month:name;
+        int[] l=Lunar.of(d);if(l==null)return "";
+        String month=(l[3]==1?"闰":"")+months[l[1]]+"月",name=lunarDayName(l[2]);
+        return full?l[0]+"年"+month+name:l[2]==1?month:name;
     }
     TextView label(LinearLayout p,String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setGravity(17);p.addView(t);return t;}
     void shape(View v,int color,int radius,boolean outline){GradientDrawable bg=new GradientDrawable();bg.setColor(color);bg.setCornerRadius(dp(radius));if(outline)bg.setStroke(dp(1),green);v.setBackground(bg);}
     LinearLayout box(LinearLayout parent,boolean horizontal){LinearLayout l=new LinearLayout(this);l.setOrientation(horizontal?0:1);parent.addView(l);return l;}
     void weight(View v){v.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));}
     void action(LinearLayout p,String name,Runnable run){Button b=new Button(this,null,android.R.attr.borderlessButtonStyle);b.setText(name);b.setTextSize(16);b.setMinWidth(0);b.setMinimumWidth(0);b.setTextColor(green);b.setMinHeight(dp(48));android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setCornerRadius(dp(12));bg.setColor(0xffedf3ee);b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x30186457),bg,null));p.addView(b);LinearLayout.LayoutParams lp=p.getOrientation()==0?new LinearLayout.LayoutParams(0,-2,1):new LinearLayout.LayoutParams(-1,-2);lp.setMargins(dp(2),dp(3),dp(2),dp(3));b.setLayoutParams(lp);b.setOnClickListener(v->run.run());}
-    void pick(LocalDate initial,Consumer<LocalDate> apply){
+    void setValues(NumberPicker wheel,String[] values){
+        wheel.setDisplayedValues(null);
+        wheel.setDisplayedValues(values);
+    }
+    void setUnits(NumberPicker wheel,String unit){
+        int min=wheel.getMinValue(),max=wheel.getMaxValue();
+        String[] values=new String[max-min+1];
+        for(int i=0;i<values.length;i++)values[i]=(min+i)+unit;
+        setValues(wheel,values);
+    }
+    LinearLayout pickerContainer(LinearLayout wheels){
+        LinearLayout container=new LinearLayout(this);container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(dp(12),dp(8),dp(12),0);container.addView(wheels);return container;
+    }
+    Button addTodayShortcut(LinearLayout container){
+        Button todayBtn=new Button(this,null,android.R.attr.borderlessButtonStyle);
+        todayBtn.setText("今日 · "+solarText(LocalDate.now()));
+        todayBtn.setTextSize(14);todayBtn.setTextColor(green);todayBtn.setMinHeight(dp(40));todayBtn.setPadding(dp(18),0,dp(18),0);
+        GradientDrawable bg=new GradientDrawable();bg.setCornerRadius(dp(20));bg.setColor(0xffedf3ee);
+        todayBtn.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x30186457),bg,null));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.gravity=Gravity.CENTER_HORIZONTAL;lp.topMargin=dp(10);
+        container.addView(todayBtn,lp);return todayBtn;
+    }
+    void pick(LocalDate initial,Consumer<LocalDate> apply){pick(initial,apply,true);}
+    void pick(LocalDate initial,Consumer<LocalDate> apply,boolean today){
         LinearLayout wheels=new LinearLayout(this);wheels.setGravity(Gravity.CENTER);
         NumberPicker year=number(wheels,Math.min(1900,initial.getYear()),Math.max(2100,initial.getYear()),initial.getYear());
         NumberPicker month=number(wheels,1,12,initial.getMonthValue());
         NumberPicker day=number(wheels,1,initial.lengthOfMonth(),initial.getDayOfMonth());
+        setUnits(year," 年");setUnits(month," 月");setUnits(day," 日");
         year.setContentDescription("年");month.setContentDescription("月");day.setContentDescription("日");
         NumberPicker.OnValueChangeListener changed=(picker,oldValue,newValue)->{
             int maximum=YearMonth.of(year.getValue(),month.getValue()).lengthOfMonth();
-            int previous=day.getValue();day.setMaxValue(maximum);day.setValue(Math.min(previous,maximum));
+            int previous=day.getValue();
+            day.setDisplayedValues(null);
+            day.setMaxValue(maximum);
+            day.setValue(Math.min(previous,maximum));
+            setUnits(day," 日");
             picker.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
         };
         year.setOnValueChangedListener(changed);month.setOnValueChangedListener(changed);
-        new AlertDialog.Builder(this).setTitle("选择公历日期 · 年 / 月 / 日").setView(wheels)
+        LinearLayout container=pickerContainer(wheels);Button todayBtn=today?addTodayShortcut(container):null;
+        AlertDialog dlg=new AlertDialog.Builder(this).setTitle("选择公历日期").setView(container)
             .setNegativeButton("取消",null).setPositiveButton("确定",(dialog,which)->{
                 apply.accept(LocalDate.of(year.getValue(),month.getValue(),day.getValue()));show();
             }).show();
-    }    String[] titles={"月历","公农历转换","日期间隔","日期加减"};
+        if(todayBtn!=null)todayBtn.setOnClickListener(v->{apply.accept(LocalDate.now());dlg.dismiss();show();});
+    }    String[] titles={"月历","纪念日","日期间隔","日期加减"};
     final String[] countries={"中国","新西兰","美国"};
     final int[] accents={red,0xff238351,0xff276cba};
     boolean enabled(String country){
@@ -83,7 +116,7 @@ public class Main extends Activity {
         String prefix=country+" · ";
         for(java.util.Map.Entry<LocalDate,String> item:holidays.names.entrySet()){
             LocalDate date=item.getKey();
-            if(!date.isBefore(from)&&(next==null||date.isBefore(next))&&item.getValue().contains(prefix))next=date;
+            if(date.isAfter(from)&&(next==null||date.isBefore(next))&&item.getValue().contains(prefix))next=date;
         }
         if(next==null)return new String[]{"暂无后续假期资料",""};
         java.util.StringJoiner names=new java.util.StringJoiner("、");
@@ -94,21 +127,25 @@ public class Main extends Activity {
         LinearLayout wheels=new LinearLayout(this);wheels.setGravity(Gravity.CENTER);
         NumberPicker year=number(wheels,Math.min(1900,selected.getYear()),Math.max(2100,selected.getYear()),selected.getYear());
         NumberPicker month=number(wheels,1,12,selected.getMonthValue());
-        for(NumberPicker wheel:new NumberPicker[]{year,month}){
-            String[] values=new String[wheel.getMaxValue()-wheel.getMinValue()+1];
-            for(int i=0;i<values.length;i++)values[i]=(wheel.getMinValue()+i)+(wheel==year?" 年":" 月");
-            wheel.setDisplayedValues(values);
-        }
+        setUnits(year," 年");
+        setUnits(month," 月");
         year.setContentDescription("年份");month.setContentDescription("月份");
         for(NumberPicker wheel:new NumberPicker[]{year,month}){
             wheel.setDescendantFocusability(NumberPicker.FOCUS_BLOCK_DESCENDANTS);
             wheel.setOnValueChangedListener((picker,oldValue,newValue)->picker.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK));
         }
-        new AlertDialog.Builder(this).setTitle("选择年月").setView(wheels).setNeutralButton("指定日期",(dialog,which)->pick(selected,d->selected=d))
+        LinearLayout container=pickerContainer(wheels);Button todayBtn=addTodayShortcut(container);
+        AlertDialog dlg=new AlertDialog.Builder(this).setTitle("选择年月").setView(container).setNeutralButton("指定日期",(dialog,which)->pick(selected,d->selected=d,false))
             .setNegativeButton("取消",null).setPositiveButton("确定",(dialog,which)->{
                 YearMonth target=YearMonth.of(year.getValue(),month.getValue());
                 selected=target.atDay(Math.min(selected.getDayOfMonth(),target.lengthOfMonth()));show();
             }).show();
+        todayBtn.setOnClickListener(v->{selected=LocalDate.now();dlg.dismiss();show();});
+    }
+    LinearLayout weekRow(LinearLayout parent){
+        LinearLayout row=box(parent,true);row.setBackgroundColor(0xffdeebe4);
+        for(char c:"日一二三四五六".toCharArray()){TextView t=label(row,""+c,14,(c=='日'||c=='六')?red:green);weight(t);t.setMinHeight(dp(38));}
+        return row;
     }
     int icon(String name){return getResources().getIdentifier("ic_"+name,"drawable",getPackageName());}
     LinearLayout card(LinearLayout parent){
@@ -119,6 +156,12 @@ public class Main extends Activity {
         TextView title=label(parent,text,16,ink);title.setGravity(Gravity.START);title.setTypeface(null,Typeface.BOLD);
         title.setPadding(0,dp(4),0,dp(8));
     }
+    void compactAction(String name,String glyph,Runnable run){
+        action(page,name,run);
+        Button b=(Button)page.getChildAt(page.getChildCount()-1);
+        b.setCompoundDrawablesRelativeWithIntrinsicBounds(icon(glyph),0,0,0);b.setCompoundDrawablePadding(dp(8));b.setPadding(dp(20),0,dp(20),0);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.gravity=Gravity.CENTER_HORIZONTAL;lp.topMargin=dp(16);b.setLayoutParams(lp);
+    }
     void settings(){
         heading("设置");
         LinearLayout panel=card(page);section(panel,"显示公共假期");
@@ -128,13 +171,11 @@ public class Main extends Activity {
             Switch sw=new Switch(this);sw.setText(country);sw.setTextColor(ink);sw.setPadding(dp(12),0,0,0);sw.setTextSize(16);sw.setMinHeight(dp(52));sw.setChecked(enabled(country));row.addView(sw,new LinearLayout.LayoutParams(-1,-2));
             sw.setOnCheckedChangeListener((v,on)->getSharedPreferences("display",0).edit().putBoolean(country,on).apply());
         }
-        action(page,"在线更新三国假期",this::refreshHolidays);
-        Button sync=(Button)page.getChildAt(page.getChildCount()-1);
-        sync.setCompoundDrawablesRelativeWithIntrinsicBounds(icon("refresh_cw"),0,0,0);
+        compactAction("更新假期","refresh_cw",this::refreshHolidays);
     }
     final int[] marker={0xffcf7168,0xff82d85b,0xff73adff};
-    final String[] tabIcons={"calendar_days","arrow_left_right","ruler","calculator","settings"};
-    final String[] tabs={"月历","转换","间隔","加减","设置"};
+    final String[] tabIcons={"calendar_days","heart","ruler","calculator","settings"};
+    final String[] tabs={"月历","纪念","间隔","加减","设置"};
     void openTab(int target){
         if(target==tool)return;
         if(target>0&&target<4){start=LocalDate.now();end=start.plusDays(7);count="7";backwards=false;}
@@ -162,51 +203,94 @@ public class Main extends Activity {
         today.setOnClickListener(v->{selected=LocalDate.now();show();});
     }
     void show(){
-        grid=null;ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(paper);page=new LinearLayout(this);page.setOrientation(1);page.setPadding(tool==0?0:dp(18),dp(12),tool==0?0:dp(18),dp(20));scroll.addView(page);LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
+        grid=null;ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(paper);page=new LinearLayout(this);page.setOrientation(1);page.setPadding(tool==0?0:dp(18),dp(12),tool==0?0:dp(18),dp(20));scroll.addView(page);LinearLayout root=new LinearLayout(this);root.setOrientation(1);FrameLayout stage=new FrameLayout(this);stage.addView(scroll);root.addView(stage,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
         LinearLayout menu=box(root,true);menu.setBackgroundColor(paper);menu.setPadding(dp(4),dp(4),dp(4),dp(4));
         
         for(int i=0;i<tabs.length;i++)navIcon(menu,i);
         if(tool==4){settings();return;}
+        if(tool==1){heading(titles[1]);events();return;}
         if(tool!=0){heading(titles[tool]);tools();return;}
         monthHeader();
-        LinearLayout calendar=box(page,false);shape(calendar,0xffffffff,16,false);LinearLayout row=box(calendar,true);
-        row.setBackgroundColor(0xffdeebe4);for(char c:"日一二三四五六".toCharArray()){TextView t=label(row,""+c,14,(c=='日'||c=='六')?red:green);weight(t);t.setMinHeight(dp(38));}
+        LinearLayout calendar=box(page,false);shape(calendar,0xffffffff,16,false);LinearLayout row=weekRow(calendar);
+        // pinned copy of the weekday row, shown once the real one scrolls under the top edge
+        LinearLayout pinned=weekRow(new LinearLayout(this));((ViewGroup)pinned.getParent()).removeView(pinned);pinned.setVisibility(View.GONE);pinned.setElevation(dp(2));stage.addView(pinned,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
+        scroll.setOnScrollChangeListener((v,x,y,ox,oy)->pinned.setVisibility(y>calendar.getTop()?View.VISIBLE:View.GONE));
         LinearLayout days=box(calendar,false);grid=days;LocalDate first=selected.withDayOfMonth(1);int offset=first.getDayOfWeek().getValue()%7;
+        java.util.Map<LocalDate,String> marked=eventsBetween(first.minusDays(offset),first.plusDays(41-offset));
         for(int i=0;i<42;i++){
             if(i%7==0)row=box(days,true);
             LocalDate d=first.plusDays(i-offset);LinearLayout cell=box(row,false);weight(cell);cell.setGravity(17);cell.setMinimumHeight(dp(49));String h=visible(d);
             if(d.equals(selected)||d.equals(LocalDate.now()))shape(cell,d.equals(selected)?0xffd4ebe2:0xffffffff,12,d.equals(LocalDate.now()));
             int color=restDay(d)?red:ink;FrameLayout dayHead=new FrameLayout(this);cell.addView(dayHead,new LinearLayout.LayoutParams(-1,-2));
             TextView number=new TextView(this);number.setTextSize(18);number.setTextColor(color);number.setGravity(17);number.setText(""+d.getDayOfMonth());dayHead.addView(number);
+            String ev=marked.get(d);
+            if(ev!=null){View dot=new View(this);shape(dot,eventColor,5,false);FrameLayout.LayoutParams at=new FrameLayout.LayoutParams(dp(8),dp(8),Gravity.TOP|Gravity.LEFT);at.setMargins(dp(3),dp(2),0,0);dayHead.addView(dot,at);}
             if(h!=null){
                 LinearLayout badges=new LinearLayout(this);badges.setOrientation(1);dayHead.addView(badges,new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.RIGHT));
                 for(int j=1;j<3;j++)if(h.contains(countries[j]+" · ")){
                     View dot=new View(this);shape(dot,marker[j],5,false);LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(dp(8),dp(8));size.setMargins(0,dp(2),dp(2),0);badges.addView(dot,size);
                 }
-            }TextView sub=label(cell,h!=null?h.split(" · ")[1].split("\n")[0]:workDay(d)?"班":lunarText(d,false),11,color==red?red:green);sub.setSingleLine();sub.setEllipsize(android.text.TextUtils.TruncateAt.END);if(d.getMonth()!=selected.getMonth())cell.setAlpha(.47f);
-            cell.setContentDescription(d+" "+lunarText(d,true)+" "+(h==null?"":h));cell.setOnClickListener(v->{selected=d;show();});
+            }TextView sub=label(cell,h!=null?h.split(" · ")[1].split("\n")[0]:ev!=null?ev.split("\n")[0]:workDay(d)?"班":lunarText(d,false),11,color==red?red:h==null&&ev!=null?eventColor:green);sub.setSingleLine();sub.setEllipsize(android.text.TextUtils.TruncateAt.END);if(d.getMonth()!=selected.getMonth())cell.setAlpha(.47f);
+            cell.setContentDescription(solarText(d)+" "+lunarText(d,true)+" "+(h==null?"":h)+(ev==null?"":" 纪念日 "+ev));cell.setOnClickListener(v->{selected=d;show();});
         }
 
-        heading(selected+"  星期"+"日一二三四五六".charAt(selected.getDayOfWeek().getValue()%7));label(page,"农历 "+lunarText(selected,true),17,green);
-        String details=visible(selected);if(details!=null)for(String line:details.split("\n"))label(page,line,16,line.startsWith(countries[1])?accents[1]:line.startsWith(countries[2])?accents[2]:red);
-        if(workDay(selected))label(page,"中国 · 调休上班",16,ink);
+        LinearLayout detail=card(page);
+        LinearLayout.LayoutParams detailInset=new LinearLayout.LayoutParams(-1,-2);detailInset.setMargins(dp(14),dp(12),dp(14),0);detail.setLayoutParams(detailInset);
+        detail.setPadding(dp(16),dp(14),dp(16),dp(14));
+        // weekday on the right, centered on the midline between the 公历 and 农历 lines
+        LinearLayout headerRow=box(detail,true);headerRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout dates=box(headerRow,false);weight(dates);
+        TextView dateTitle=label(dates,solarText(selected),18,ink);dateTitle.setTypeface(null,Typeface.BOLD);dateTitle.setGravity(Gravity.START);
+        TextView lunarLabel=label(dates,"农历 "+lunarText(selected,true),14,green);lunarLabel.setGravity(Gravity.START);lunarLabel.setPadding(0,dp(4),0,0);
+        String weekday="星期"+"日一二三四五六".charAt(selected.getDayOfWeek().getValue()%7);
+        TextView weekLabel=label(headerRow,weekday,15,restDay(selected)?red:green);
+        shape(weekLabel,restDay(selected)?0xfffbeeed:0xffedf3ee,10,false);
+        weekLabel.setPadding(dp(12),dp(4),dp(12),dp(4));
+        String details=visible(selected),mine=marked.get(selected);boolean work=workDay(selected);
         int year=selected.getYear();
-        if(year<1926||year>2100)label(page,"该年假期资料未收录",13,green);
+        java.util.List<String> notices=new java.util.ArrayList<>();
+        if(year<1926||year>2100)notices.add("该年假期资料未收录");
         else{
-            if(enabled("中国")&&(year<2007||year>2027))label(page,"该年中国放假调休安排未收录",13,green);
-            if(year>2027&&(enabled("美国")||enabled("新西兰")))label(page,"未来假期按现行规则推算"+(enabled("新西兰")&&year>2052?"，不含毛利新年":""),13,green);
-        }        if(!enabled("中国")&&!enabled("新西兰")&&!enabled("美国"))return;
-        LocalDate todayDate=LocalDate.now();
+            if(enabled("中国")&&(year<2007||year>2027))notices.add("该年中国放假调休安排未收录");
+            if(year>2027&&(enabled("美国")||enabled("新西兰")))notices.add("未来假期按现行规则推算"+(enabled("新西兰")&&year>2052?"，不含毛利新年":""));
+        }
+        if(details!=null||mine!=null||work||!notices.isEmpty()){
+            View divider=new View(this);divider.setBackgroundColor(0xffe7f1ea);
+            LinearLayout.LayoutParams divLp=new LinearLayout.LayoutParams(-1,dp(1));divLp.setMargins(0,dp(10),0,dp(8));detail.addView(divider,divLp);
+        }
+        if(details!=null)for(String line:details.split("\n")){
+            int idx=-1;
+            for(int i=0;i<countries.length;i++)if(line.startsWith(countries[i]+" · ")){idx=i;break;}
+            if(idx>=0)detailRow(detail,marker[idx],accents[idx],countries[idx],line.substring(countries[idx].length()+3));
+            else detailRow(detail,red,red,null,line);
+        }
+        if(mine!=null)for(String line:mine.split("\n"))detailRow(detail,eventColor,eventColor,"纪念",line);
+        if(work)detailRow(detail,0xff8b9b93,0xff596b62,"中国","调休上班");
+        for(String tipText:notices){
+            TextView tip=label(detail,tipText,13,0xff596b62);tip.setGravity(Gravity.START);tip.setPadding(0,dp(4),0,0);
+        }
+        if(!enabled("中国")&&!enabled("新西兰")&&!enabled("美国"))return;
         LinearLayout upcoming=card(page);
         LinearLayout.LayoutParams inset=new LinearLayout.LayoutParams(-1,-2);inset.setMargins(dp(14),dp(12),dp(14),0);upcoming.setLayoutParams(inset);
-        section(upcoming,"最近假期");        for(int i=0;i<countries.length;i++){
+        section(upcoming,"最近假期");
+        for(int i=0;i<countries.length;i++){
             if(!enabled(countries[i]))continue;
-            String[] info=nextHoliday(todayDate,countries[i]);
+            String[] info=nextHoliday(selected,countries[i]);
             LinearLayout line=box(upcoming,true);line.setGravity(Gravity.CENTER_VERTICAL);line.setMinimumHeight(dp(40));
+            line.setPadding(dp(14),0,0,0);
             TextView country=label(line,countries[i],15,accents[i]);country.setGravity(Gravity.START);country.setLayoutParams(new LinearLayout.LayoutParams(dp(64),-2));
             TextView name=label(line,info[0],15,ink);weight(name);name.setGravity(Gravity.START);
-            TextView daysLeft=label(line,info[1],15,green);daysLeft.setGravity(Gravity.END);daysLeft.setMinWidth(dp(56));daysLeft.setTypeface(null,Typeface.BOLD);
+            TextView daysLeft=label(line,info[1],15,green);daysLeft.setGravity(Gravity.END);daysLeft.setMinWidth(dp(56));
         }    }
+    void detailRow(LinearLayout parent,int dotColor,int countryColor,String country,String text){
+        LinearLayout row=box(parent,true);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(3),0,dp(3));
+        View dot=new View(this);shape(dot,dotColor,4,false);
+        LinearLayout.LayoutParams dotLp=new LinearLayout.LayoutParams(dp(8),dp(8));dotLp.setMarginEnd(dp(10));row.addView(dot,dotLp);
+        if(country!=null){
+            TextView tag=label(row,country,15,countryColor);tag.setGravity(Gravity.START);tag.setLayoutParams(new LinearLayout.LayoutParams(dp(58),-2));
+        }
+        TextView title=label(row,text,15,ink);weight(title);title.setGravity(Gravity.START);
+    }
     void heading(String s){TextView t=label(page,s,22,ink);t.setTypeface(null,Typeface.BOLD);t.setPadding(0,dp(14),0,dp(8));}
     void move(int n){move(n,false);}
     void move(int n,boolean vertical){
@@ -246,19 +330,162 @@ public class Main extends Activity {
         LinearLayout panel=card(page);
         LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);params.topMargin=dp(16);panel.setLayoutParams(params);
         shape(panel,0xffe7f1ea,18,false);section(panel,title);return panel;
-    }    void tools(){
-        LinearLayout panel=card(page);panel.setFocusableInTouchMode(true);section(panel,tool==2?"起止日期":tool==3?"推算条件":"日期输入");
-        action(panel,(tool==2?"开始  ":"公历  ")+start,()->pick(start,d->start=d));
-        if(tool==1){action(panel,"按农历选择",()->lunarPicker());LinearLayout output=resultPanel("转换结果");label(output,start.toString(),23,ink);label(output,"农历 "+lunarText(start,true),17,green);return;}
-        if(tool==2){action(panel,"结束  "+end,()->pick(end,d->end=d));label(resultPanel("日期间隔"),interval(start,end),21,green);return;}
+    }    void modeTab(LinearLayout switcher,String title,boolean active,Runnable onSelect){
+        TextView tab=label(switcher,title,15,active?green:0xff596b62);
+        weight(tab);tab.setMinHeight(dp(42));
+        if(active){shape(tab,0xffffffff,10,false);tab.setTypeface(null,Typeface.BOLD);}
+        tab.setOnClickListener(v->onSelect.run());
+    }
+    void tools(){
+        LinearLayout panel=card(page);panel.setFocusableInTouchMode(true);
+        section(panel,tool==2?"起止日期":"推算条件");
+        if(tool==2){
+            action(panel,"开始  "+solarText(start),()->pick(start,d->{start=d;end=d.plusDays(7);}));
+            action(panel,"结束  "+solarText(end),()->pick(end,d->end=d));
+            label(resultPanel("日期间隔"),interval(start,end),21,green);
+            return;
+        }
+        action(panel,"公历  "+solarText(start),()->pick(start,d->start=d));
         EditText input=new EditText(this);input.setSingleLine();input.setInputType(2);input.setHint("输入天数");input.setContentDescription("天数");input.setSelectAllOnFocus(true);input.setGravity(Gravity.CENTER);input.setTextSize(18);input.setMinHeight(dp(48));input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);input.setText(count);panel.addView(input);
         RadioGroup direction=new RadioGroup(this);direction.setOrientation(0);direction.setGravity(Gravity.CENTER);panel.addView(direction);
         RadioButton forward=new RadioButton(this),back=new RadioButton(this);forward.setId(View.generateViewId());back.setId(View.generateViewId());forward.setText("向后加");back.setText("向前减");direction.addView(forward);direction.addView(back);for(RadioButton option:new RadioButton[]{forward,back}){option.setTextSize(16);option.setMinHeight(dp(48));}direction.check(backwards?back.getId():forward.getId());
-        TextView result=label(resultPanel("推算结果"),"",21,green);result.setPadding(0,dp(12),0,dp(8));result.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);Runnable update=()->{count=input.getText().toString();backwards=back.isChecked();try{long n=Long.parseLong(count);LocalDate d=start.plusDays(backwards?-n:n);if(d.getYear()<1900||d.getYear()>2100)throw new ArithmeticException();result.setText(d+"\n农历 "+lunarText(d,true));}catch(RuntimeException ex){result.setText("请输入有效天数，结果范围为 1900–2100 年");}};
+        TextView result=label(resultPanel("推算结果"),"",21,green);result.setPadding(0,dp(12),0,dp(8));result.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);Runnable update=()->{count=input.getText().toString();backwards=back.isChecked();try{long n=Long.parseLong(count);LocalDate d=start.plusDays(backwards?-n:n);if(d.getYear()<1900||d.getYear()>2100)throw new ArithmeticException();result.setText(solarText(d)+"\n农历 "+lunarText(d,true));}catch(RuntimeException ex){result.setText("请输入有效天数，结果范围为 1900–2100 年");}};
         direction.setOnCheckedChangeListener((v,b)->update.run());input.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){update.run();}public void afterTextChanged(android.text.Editable s){}});update.run();
     }
-    static String interval(LocalDate a,LocalDate b){boolean reverse=b.isBefore(a);LocalDate lo=reverse?b:a,hi=reverse?a:b;long m=ChronoUnit.MONTHS.between(YearMonth.from(lo),YearMonth.from(hi));if(lo.plusMonths(m).isAfter(hi))m--;String sign=reverse?"−":"";return sign+m+" 个月 "+ChronoUnit.DAYS.between(lo.plusMonths(m),hi)+" 天\n共 "+sign+ChronoUnit.DAYS.between(lo,hi)+" 天";}
-    void lunarPicker(){lunarText(start,true);LinearLayout form=new LinearLayout(this);form.setOrientation(1);LinearLayout wheels=box(form,true);wheels.setGravity(Gravity.CENTER);NumberPicker y=number(wheels,1900,2100,field(ChineseCalendar.EXTENDED_YEAR)-2637),m=number(wheels,1,12,field(2)+1),d=number(wheels,1,30,field(5));CheckBox leap=new CheckBox(this);leap.setText("闰月");leap.setChecked(field(ChineseCalendar.IS_LEAP_MONTH)==1);form.addView(leap);ScrollView sc=new ScrollView(this);sc.addView(form);AlertDialog dlg=new AlertDialog.Builder(this).setTitle("农历年、月、日").setView(sc).setNegativeButton("取消",null).setPositiveButton("转换",null).show();dlg.getButton(-1).setOnClickListener(v->{form.clearFocus();lunar.clear();lunar.set(ChineseCalendar.EXTENDED_YEAR,y.getValue()+2637);lunar.set(2,m.getValue()-1);lunar.set(ChineseCalendar.IS_LEAP_MONTH,leap.isChecked()?1:0);lunar.set(5,d.getValue());LocalDate date=Instant.ofEpochMilli(lunar.getTimeInMillis()).atZone(ZoneId.of("Asia/Shanghai")).toLocalDate();lunarText(date,true);if(field(2)+1!=m.getValue()||field(5)!=d.getValue()||field(ChineseCalendar.IS_LEAP_MONTH)!=(leap.isChecked()?1:0)){Toast.makeText(this,"该农历月份或日期不存在",0).show();return;}start=date;dlg.dismiss();show();});}
+    static String interval(LocalDate a,LocalDate b){boolean reverse=b.isBefore(a);LocalDate lo=reverse?b:a,hi=reverse?a:b;long m=ChronoUnit.MONTHS.between(YearMonth.from(lo),YearMonth.from(hi));if(lo.plusMonths(m).isAfter(hi))m--;String sign=reverse?"−":"";long total=ChronoUnit.DAYS.between(lo,hi);if(m==0)return sign+total+" 天";return sign+m+" 个月 "+ChronoUnit.DAYS.between(lo.plusMonths(m),hi)+" 天\n共 "+sign+total+" 天";}
+    static final String[] eventTypes={"生日","纪念日","倒计时","距今"};
+    // saved as one "type|yyyy-mm-dd|name" line per day; name is last so it may contain '|'
+    java.util.List<String[]> loadEvents(){
+        java.util.List<String[]> list=new java.util.ArrayList<>();
+        String raw=getSharedPreferences("events",0).getString("list","");
+        for(String line:raw.split("\n"))if(!line.isEmpty())list.add(line.split("\\|",3));
+        return list;
+    }
+    void saveEvents(java.util.List<String[]> list){
+        java.util.StringJoiner out=new java.util.StringJoiner("\n");
+        for(String[] e:list)out.add(String.join("|",e));
+        getSharedPreferences("events",0).edit().putString("list",out.toString()).apply();
+    }
+    /** {caption, value}: 生日/纪念日 count to the next yearly return, 倒计时/距今 to the date itself. */
+    static String[] eventStatus(int type,LocalDate date,LocalDate today){return eventStatus(type,date,today,date::plusYears);}
+    /** later(n) gives the n-th yearly return of date (公历 or 农历). */
+    static String[] eventStatus(int type,LocalDate date,LocalDate today,java.util.function.IntFunction<LocalDate> later){
+        if(type<2&&date.isBefore(today)){
+            // a 农历 return can land in the next 公历 year, so start one year early and walk forward
+            int years=Math.max(1,today.getYear()-date.getYear()-1);
+            LocalDate next=later.apply(years);
+            while(next.isBefore(today))next=later.apply(++years);
+            String what=years+(type==0?" 岁生日":" 周年");
+            long d=ChronoUnit.DAYS.between(today,next);
+            return d==0?new String[]{"今天是",what}:new String[]{"距 "+what+" 还有",d+" 天"};
+        }
+        long d=ChronoUnit.DAYS.between(today,date);
+        return d==0?new String[]{"就是","今天"}:d>0?new String[]{"还有",d+" 天"}:new String[]{"已经",-d+" 天"};
+    }
+    /** 公历 date of the 农历 y/m/day (m 0-based); null if that day does not exist. */
+    LocalDate fromLunar(int y,int m,boolean leap,int day){return Lunar.toSolar(y,m,leap,day);}
+    /** Same 农历 month/day n years later; 闰月 falls back to the regular month, 三十 to 廿九. */
+    LocalDate lunarYearsLater(LocalDate date,int years){
+        int[] l=Lunar.of(date);
+        int y=l[0]+years,m=l[1],day=l[2];boolean leap=l[3]==1;
+        if(y-Lunar.FIRST>=Lunar.DATA.length)return LocalDate.MAX; // beyond the table: never reached in the 1900–2100 views
+        for(int d=day;d>=day-1;d--)for(boolean lp:leap?new boolean[]{true,false}:new boolean[]{false}){LocalDate found=fromLunar(y,m,lp,d);if(found!=null)return found;}
+        return fromLunar(y,m,false,29);
+    }
+    final int eventColor=0xffc2477f;
+    /** 纪念日 names by date within [from,to]: yearly types repeat, 倒计时/距今 mark their own date. */
+    java.util.Map<LocalDate,String> eventsBetween(LocalDate from,LocalDate to){
+        java.util.Map<LocalDate,String> map=new java.util.HashMap<>();
+        for(String[] e:loadEvents()){
+            int type=e[0].charAt(0)-'0';LocalDate date=LocalDate.parse(e[1]);boolean lunarDate=isLunar(e);
+            java.util.List<LocalDate> hits=new java.util.ArrayList<>();hits.add(date);
+            if(type<2)for(int n=Math.max(1,from.getYear()-date.getYear()-1);n<=to.getYear()-date.getYear();n++)hits.add(lunarDate?lunarYearsLater(date,n):date.plusYears(n));
+            for(LocalDate d:hits)if(!d.isBefore(from)&&!d.isAfter(to))map.merge(d,e[2],(a,b)->a+"\n"+b);
+        }
+        return map;
+    }
+    static boolean isLunar(String[] e){return e[0].endsWith("L");}
+    String eventDateText(LocalDate date,boolean lunarDate){return lunarDate?"农历 "+lunarText(date,true):solarText(date);}
+    void lunarPick(LocalDate initial,Consumer<LocalDate> apply){
+        int[] l=Lunar.of(initial);
+        LinearLayout wheels=new LinearLayout(this);wheels.setGravity(Gravity.CENTER);
+        NumberPicker y=number(wheels,1900,2100,Math.max(1900,l[0]));
+        NumberPicker m=number(wheels,1,12,l[1]+1);
+        NumberPicker d=number(wheels,1,30,l[2]);
+        setUnits(y," 年");
+        String[] lunarMonths=new String[12];for(int i=0;i<12;i++)lunarMonths[i]=months[i]+"月";
+        setValues(m,lunarMonths);
+        String[] lunarDays=new String[30];for(int i=0;i<30;i++)lunarDays[i]=lunarDayName(i+1);
+        setValues(d,lunarDays);
+        y.setContentDescription("农历年");m.setContentDescription("农历月");d.setContentDescription("农历日");
+        LinearLayout container=pickerContainer(wheels);
+        LinearLayout leapRow=box(container,true);leapRow.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams leapLp=new LinearLayout.LayoutParams(-2,-2);leapLp.gravity=Gravity.CENTER_HORIZONTAL;leapLp.topMargin=dp(8);leapRow.setLayoutParams(leapLp);
+        shape(leapRow,0xffedf3ee,12,false);leapRow.setPadding(dp(16),dp(4),dp(12),dp(4));
+        TextView leapText=label(leapRow,"闰月",15,ink);leapText.setPadding(0,0,dp(8),0);
+        Switch leap=new Switch(this);leap.setChecked(l[3]==1);leap.setContentDescription("闰月");leapRow.addView(leap);
+        leapRow.setOnClickListener(v->leap.toggle());
+        Button todayBtn=addTodayShortcut(container);
+        AlertDialog dlg=new AlertDialog.Builder(this).setTitle("选择农历日期").setView(container).setNegativeButton("取消",null).setPositiveButton("确定",null).show();
+        todayBtn.setOnClickListener(v->{apply.accept(LocalDate.now());dlg.dismiss();});
+        dlg.getButton(-1).setOnClickListener(v->{
+            LocalDate date=fromLunar(y.getValue(),m.getValue()-1,leap.isChecked(),d.getValue());
+            if(date==null){Toast.makeText(this,"该农历月份或日期不存在",Toast.LENGTH_SHORT).show();return;}
+            apply.accept(date);dlg.dismiss();
+        });
+    }
+    /** Segmented control in the house style; sel[0] holds the chosen index. */
+    void segmented(LinearLayout parent,String[] labels,int[] sel,Runnable changed){
+        LinearLayout switcher=box(parent,true);shape(switcher,0xffedf3ee,14,false);switcher.setPadding(dp(4),dp(4),dp(4),dp(4));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(12),0,dp(4));switcher.setLayoutParams(lp);
+        Runnable[] refresh=new Runnable[1];
+        refresh[0]=()->{switcher.removeAllViews();for(int t=0;t<labels.length;t++){int k=t;modeTab(switcher,labels[t],sel[0]==t,()->{sel[0]=k;refresh[0].run();changed.run();});}};
+        refresh[0].run();
+    }
+    void events(){
+        java.util.List<String[]> list=loadEvents();LocalDate today=LocalDate.now();
+        if(list.isEmpty()){TextView hint=label(card(page),"还没有纪念日\n可添加生日、纪念日、倒计时或距今的日子",15,0xff596b62);hint.setPadding(0,dp(16),0,dp(16));}
+        for(int i=0;i<list.size();i++){
+            String[] e=list.get(i);int type=e[0].charAt(0)-'0';LocalDate date=LocalDate.parse(e[1]);boolean lunarDate=isLunar(e);
+            String[] st=lunarDate?eventStatus(type,date,today,n->lunarYearsLater(date,n)):eventStatus(type,date,today);
+            LinearLayout item=card(page);item.setOrientation(LinearLayout.HORIZONTAL);item.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(10);item.setLayoutParams(lp);
+            LinearLayout left=box(item,false);weight(left);
+            TextView name=label(left,e[2],17,ink);name.setGravity(Gravity.START);name.setTypeface(null,Typeface.BOLD);
+            String since=type==1&&date.isBefore(today)?" · 已 "+ChronoUnit.DAYS.between(date,today)+" 天":"";
+            TextView sub=label(left,eventTypes[type]+" · "+eventDateText(date,lunarDate)+since,13,0xff596b62);sub.setGravity(Gravity.START);sub.setPadding(0,dp(4),0,0);
+            LinearLayout right=box(item,false);right.setGravity(Gravity.END);right.setPadding(dp(12),0,0,0);
+            label(right,st[0],12,green).setGravity(Gravity.END);
+            TextView value=label(right,st[1],20,st[0].startsWith("今天")||st[1].equals("今天")?red:st[0].equals("已经")?ink:green);value.setTypeface(null,Typeface.BOLD);value.setGravity(Gravity.END);
+            int index=i;item.setContentDescription(e[2]+" "+eventTypes[type]+" "+eventDateText(date,lunarDate)+" "+st[0]+" "+st[1]);item.setOnClickListener(v->editEvent(index));
+        }
+        compactAction("添加纪念日","plus",()->editEvent(-1));
+    }
+    void editEvent(int index){
+        java.util.List<String[]> list=loadEvents();
+        String[] e=index<0?new String[]{"0",LocalDate.now().toString(),""}:list.get(index);
+        int[] type={e[0].charAt(0)-'0'},calendarKind={isLunar(e)?1:0};LocalDate[] date={LocalDate.parse(e[1])};
+        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(20),dp(8),dp(20),0);
+        EditText name=new EditText(this);name.setSingleLine();name.setHint("名称，如 妈妈生日");name.setText(e[2]);name.setMinHeight(dp(48));form.addView(name);
+        segmented(form,eventTypes,type,()->{});
+        Button[] dateBtn=new Button[1];
+        Runnable dateText=()->dateBtn[0].setText((calendarKind[0]==1?"农历  "+lunarText(date[0],true):"公历  "+solarText(date[0])));
+        segmented(form,new String[]{"公历","农历"},calendarKind,dateText);
+        action(form,"",null);
+        dateBtn[0]=(Button)form.getChildAt(form.getChildCount()-1);dateText.run();
+        Consumer<LocalDate> chosen=d->{date[0]=d;dateText.run();};
+        dateBtn[0].setOnClickListener(v->{if(calendarKind[0]==1)lunarPick(date[0],chosen);else pick(date[0],chosen);});
+        AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle(index<0?"添加纪念日":"编辑纪念日").setView(form).setNegativeButton("取消",null).setPositiveButton("保存",null);
+        if(index>=0)b.setNeutralButton("删除",(dialog,which)->{list.remove(index);saveEvents(list);show();});
+        AlertDialog dlg=b.show();
+        dlg.getButton(-1).setOnClickListener(v->{
+            String text=name.getText().toString().trim();
+            if(text.isEmpty()){name.setError("请输入名称");return;}
+            String[] item={type[0]+(calendarKind[0]==1?"L":""),date[0].toString(),text};
+            if(index<0)list.add(item);else list.set(index,item);
+            saveEvents(list);dlg.dismiss();show();
+        });
+    }
     NumberPicker number(LinearLayout p,int min,int max,int value){NumberPicker n=new NumberPicker(this);n.setDescendantFocusability(NumberPicker.FOCUS_BLOCK_DESCENDANTS);n.setOnValueChangedListener((picker,oldValue,newValue)->picker.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK));n.setMinValue(min);n.setMaxValue(max);n.setValue(value);p.addView(n);return n;}
     public void onBackPressed(){if(tool!=0){tool=0;show();}else super.onBackPressed();}
 }
