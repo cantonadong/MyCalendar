@@ -29,10 +29,11 @@ public class Main extends Activity {
     }
     final String[] months="正 二 三 四 五 六 七 八 九 十 腊 腊".split(" ");
     final String digits="十一二三四五六七八九";
-    final int ink=0xff17201f,green=0xff186457,red=0xffb03a32,paper=0xfff5f7f3;
+    final int ink=0xff17201f,red=0xffb03a32;
+    final int green=0xff186457,tint=0xffdeebe4,soft=0xffedf3ee,selectedBg=0xffd4ebe2,panelBg=0xffe7f1ea,activeNav=0xffdbece1,muted=0xff596b62,paper=0xfff5f7f3,ripple=0x30186457;
     LinearLayout page; int tool; boolean backwards; String count="7"; float downX,downY; View grid;
     int dp(int x){return Math.round(getResources().getDisplayMetrics().density*x);}
-    public void onCreate(Bundle s){super.onCreate(s);holidays=HolidayFeed.load(this);if(s!=null){selected=LocalDate.parse(s.getString("date"));tool=s.getInt("tool");start=LocalDate.parse(s.getString("start"));end=LocalDate.parse(s.getString("end"));count=s.getString("count");backwards=s.getBoolean("back");}getWindow().setStatusBarColor(paper);getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);show();
+    public void onCreate(Bundle s){super.onCreate(s);holidays=HolidayFeed.load(this);if(s!=null){selected=LocalDate.parse(s.getString("date"));tool=s.getInt("tool");start=LocalDate.parse(s.getString("start"));end=LocalDate.parse(s.getString("end"));count=s.getString("count");backwards=s.getBoolean("back");}getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);show();
         if(System.currentTimeMillis()-getSharedPreferences("holidays",0).getLong("updated",0)>7*86400000L)refreshHolidays(false);}
     protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("date",selected.toString());b.putInt("tool",tool);b.putString("start",(start==null?selected:start).toString());b.putString("end",(end==null?selected:end).toString());b.putString("count",count);b.putBoolean("back",backwards);}
     String solarText(LocalDate d){return d.getYear()+" 年 "+d.getMonthValue()+" 月 "+d.getDayOfMonth()+" 日";}
@@ -46,7 +47,7 @@ public class Main extends Activity {
     void shape(View v,int color,int radius,boolean outline){GradientDrawable bg=new GradientDrawable();bg.setColor(color);bg.setCornerRadius(dp(radius));if(outline)bg.setStroke(dp(1),green);v.setBackground(bg);}
     LinearLayout box(LinearLayout parent,boolean horizontal){LinearLayout l=new LinearLayout(this);l.setOrientation(horizontal?0:1);parent.addView(l);return l;}
     void weight(View v){v.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));}
-    void action(LinearLayout p,String name,Runnable run){Button b=new Button(this,null,android.R.attr.borderlessButtonStyle);b.setText(name);b.setTextSize(16);b.setMinWidth(0);b.setMinimumWidth(0);b.setTextColor(green);b.setMinHeight(dp(48));android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setCornerRadius(dp(12));bg.setColor(0xffedf3ee);b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x30186457),bg,null));p.addView(b);LinearLayout.LayoutParams lp=p.getOrientation()==0?new LinearLayout.LayoutParams(0,-2,1):new LinearLayout.LayoutParams(-1,-2);lp.setMargins(dp(2),dp(3),dp(2),dp(3));b.setLayoutParams(lp);b.setOnClickListener(v->run.run());}
+    void action(LinearLayout p,String name,Runnable run){Button b=new Button(this,null,android.R.attr.borderlessButtonStyle);b.setText(name);b.setTextSize(16);b.setMinWidth(0);b.setMinimumWidth(0);b.setTextColor(green);b.setMinHeight(dp(48));android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setCornerRadius(dp(12));bg.setColor(soft);b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(ripple),bg,null));p.addView(b);LinearLayout.LayoutParams lp=p.getOrientation()==0?new LinearLayout.LayoutParams(0,-2,1):new LinearLayout.LayoutParams(-1,-2);lp.setMargins(dp(2),dp(3),dp(2),dp(3));b.setLayoutParams(lp);b.setOnClickListener(v->run.run());}
     void setValues(NumberPicker wheel,String[] values){
         wheel.setDisplayedValues(null);
         wheel.setDisplayedValues(values);
@@ -65,8 +66,8 @@ public class Main extends Activity {
         Button todayBtn=new Button(this,null,android.R.attr.borderlessButtonStyle);
         todayBtn.setText("今日 · "+solarText(LocalDate.now()));
         todayBtn.setTextSize(14);todayBtn.setTextColor(green);todayBtn.setMinHeight(dp(40));todayBtn.setPadding(dp(18),0,dp(18),0);
-        GradientDrawable bg=new GradientDrawable();bg.setCornerRadius(dp(20));bg.setColor(0xffedf3ee);
-        todayBtn.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x30186457),bg,null));
+        GradientDrawable bg=new GradientDrawable();bg.setCornerRadius(dp(20));bg.setColor(soft);
+        todayBtn.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(ripple),bg,null));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.gravity=Gravity.CENTER_HORIZONTAL;lp.topMargin=dp(10);
         container.addView(todayBtn,lp);return todayBtn;
     }
@@ -143,7 +144,7 @@ public class Main extends Activity {
         todayBtn.setOnClickListener(v->{selected=LocalDate.now();dlg.dismiss();show();});
     }
     LinearLayout weekRow(LinearLayout parent){
-        LinearLayout row=box(parent,true);row.setBackgroundColor(0xffdeebe4);
+        LinearLayout row=box(parent,true);row.setBackgroundColor(tint);
         for(char c:"日一二三四五六".toCharArray()){TextView t=label(row,""+c,14,(c=='日'||c=='六')?red:green);weight(t);t.setMinHeight(dp(38));}
         return row;
     }
@@ -156,10 +157,11 @@ public class Main extends Activity {
         TextView title=label(parent,text,16,ink);title.setGravity(Gravity.START);title.setTypeface(null,Typeface.BOLD);
         title.setPadding(0,dp(4),0,dp(8));
     }
-    void compactAction(String name,String glyph,Runnable run){
-        action(page,name,run);
-        Button b=(Button)page.getChildAt(page.getChildCount()-1);
-        b.setCompoundDrawablesRelativeWithIntrinsicBounds(icon(glyph),0,0,0);b.setCompoundDrawablePadding(dp(8));b.setPadding(dp(20),0,dp(20),0);
+    void compactAction(String name,String glyph,Runnable run){compactAction(page,name,glyph,run);}
+    void compactAction(LinearLayout parent,String name,String glyph,Runnable run){
+        action(parent,name,run);
+        Button b=(Button)parent.getChildAt(parent.getChildCount()-1);
+        b.setCompoundDrawablesRelativeWithIntrinsicBounds(icon(glyph),0,0,0);b.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(green));b.setCompoundDrawablePadding(dp(8));b.setPadding(dp(20),0,dp(20),0);
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.gravity=Gravity.CENTER_HORIZONTAL;lp.topMargin=dp(16);b.setLayoutParams(lp);
     }
     void settings(){
@@ -184,34 +186,51 @@ public class Main extends Activity {
     void navIcon(LinearLayout menu,int index){
         boolean active=index==tool;
         LinearLayout button=box(menu,false);button.setGravity(Gravity.CENTER);weight(button);button.setMinimumHeight(dp(54));
-        if(active)shape(button,0xffdbece1,14,false);
-        ImageView glyph=new ImageView(this);glyph.setImageResource(icon(tabIcons[index]));glyph.setColorFilter(active?green:0xff596b62);button.addView(glyph,new LinearLayout.LayoutParams(dp(22),dp(22)));
+        if(active)shape(button,activeNav,14,false);
+        ImageView glyph=new ImageView(this);glyph.setImageResource(icon(tabIcons[index]));glyph.setColorFilter(active?green:muted);button.addView(glyph,new LinearLayout.LayoutParams(dp(22),dp(22)));
         label(button,tabs[index],12,active?green:ink);button.setSelected(active);
         button.setContentDescription(index>0&&index<4?titles[index]:tabs[index]);button.setOnClickListener(v->openTab(index));
     }
     void monthHeader(){
-        RelativeLayout bar=new RelativeLayout(this);page.addView(bar,new LinearLayout.LayoutParams(-1,dp(60)));
+        RelativeLayout bar=new RelativeLayout(this);bar.setBackgroundColor(tint);page.addView(bar,new LinearLayout.LayoutParams(-1,-2));
         TextView title=new TextView(this);title.setId(View.generateViewId());title.setText(selected.getYear()+" 年 "+selected.getMonthValue()+" 月");
         title.setTextSize(23);title.setTextColor(ink);title.setTypeface(null,Typeface.BOLD);title.setGravity(Gravity.CENTER);
-        RelativeLayout.LayoutParams centered=new RelativeLayout.LayoutParams(-2,-1);centered.addRule(RelativeLayout.CENTER_IN_PARENT);bar.addView(title,centered);
+        // 12dp above and below the text: the same gap the page uses between its other blocks
+        title.setIncludeFontPadding(false);title.setPadding(0,dp(12),0,dp(12));title.setMinHeight(dp(48));
+        RelativeLayout.LayoutParams centered=new RelativeLayout.LayoutParams(-2,-2);centered.addRule(RelativeLayout.CENTER_IN_PARENT);bar.addView(title,centered);
         title.setOnClickListener(v->chooseMonth());
-        ImageButton down=new ImageButton(this,null,android.R.attr.borderlessButtonStyle);down.setImageResource(icon("chevron_down"));down.setContentDescription("选择年月");
+        ImageButton down=new ImageButton(this,null,android.R.attr.borderlessButtonStyle);down.setImageResource(icon("chevron_down"));down.setColorFilter(green);down.setContentDescription("选择年月");
         RelativeLayout.LayoutParams beside=new RelativeLayout.LayoutParams(dp(44),dp(48));beside.addRule(RelativeLayout.END_OF,title.getId());beside.addRule(RelativeLayout.CENTER_VERTICAL);
         bar.addView(down,beside);down.setOnClickListener(v->chooseMonth());
-        ImageButton today=new ImageButton(this,null,android.R.attr.borderlessButtonStyle);today.setImageResource(icon("calendar_check"));today.setContentDescription("回到今天");today.setTooltipText("回到今天");
+        ImageButton today=new ImageButton(this,null,android.R.attr.borderlessButtonStyle);today.setImageResource(icon("calendar_check"));today.setColorFilter(green);today.setContentDescription("回到今天");today.setTooltipText("回到今天");
         RelativeLayout.LayoutParams right=new RelativeLayout.LayoutParams(dp(48),dp(48));right.addRule(RelativeLayout.ALIGN_PARENT_END);right.addRule(RelativeLayout.CENTER_VERTICAL);right.setMarginEnd(dp(6));bar.addView(today,right);
         today.setOnClickListener(v->{selected=LocalDate.now();show();});
     }
+    int shownTool=-1;
     void show(){
-        grid=null;ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(paper);page=new LinearLayout(this);page.setOrientation(1);page.setPadding(tool==0?0:dp(18),dp(12),tool==0?0:dp(18),dp(20));scroll.addView(page);LinearLayout root=new LinearLayout(this);root.setOrientation(1);FrameLayout stage=new FrameLayout(this);stage.addView(scroll);root.addView(stage,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
+        // a date tap or month change rebuilds the screen: keep the scroll position (same tab only) so nothing jumps
+        int keepY=page!=null&&shownTool==tool?((ScrollView)page.getParent()).getScrollY():0;shownTool=tool;
+        grid=null;ScrollView scroll=new ScrollView(this);
+        if(keepY>0)scroll.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener(){
+            public boolean onPreDraw(){scroll.getViewTreeObserver().removeOnPreDrawListener(this);scroll.scrollTo(0,keepY);return false;} // skip the frame drawn at the top
+        });scroll.setBackgroundColor(paper);page=new LinearLayout(this);page.setOrientation(1);getWindow().setStatusBarColor(tool==0?tint:paper);page.setPadding(tool==0?0:dp(18),tool==0?0:dp(12),tool==0?0:dp(18),dp(20));scroll.addView(page);
+        // calendar tab: no pull-past-top bounce, and the header tint sits behind the page, so the full-bleed header never shows a pale gap
+        if(tool==0){scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);scroll.setBackgroundColor(tint);scroll.setFillViewport(true);page.setBackgroundColor(paper);}
+        LinearLayout root=new LinearLayout(this);root.setOrientation(1);FrameLayout stage=new FrameLayout(this);stage.addView(scroll);root.addView(stage,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
         LinearLayout menu=box(root,true);menu.setBackgroundColor(paper);menu.setPadding(dp(4),dp(4),dp(4),dp(4));
         
         for(int i=0;i<tabs.length;i++)navIcon(menu,i);
         if(tool==4){settings();return;}
-        if(tool==1){heading(titles[1]);events();return;}
+        if(tool==1){
+            heading(titles[1]);events();
+            // add button lives outside the ScrollView, so it stays pinned above the tab bar
+            LinearLayout bar=new LinearLayout(this);bar.setOrientation(LinearLayout.VERTICAL);bar.setBackgroundColor(paper);bar.setPadding(0,0,0,dp(8));
+            compactAction(bar,"添加纪念日","plus",()->editEvent(-1));root.addView(bar,1,new LinearLayout.LayoutParams(-1,-2));
+            return;
+        }
         if(tool!=0){heading(titles[tool]);tools();return;}
         monthHeader();
-        LinearLayout calendar=box(page,false);shape(calendar,0xffffffff,16,false);LinearLayout row=weekRow(calendar);
+        LinearLayout calendar=box(page,false);calendar.setBackgroundColor(0xffffffff);LinearLayout row=weekRow(calendar);
         // pinned copy of the weekday row, shown once the real one scrolls under the top edge
         LinearLayout pinned=weekRow(new LinearLayout(this));((ViewGroup)pinned.getParent()).removeView(pinned);pinned.setVisibility(View.GONE);pinned.setElevation(dp(2));stage.addView(pinned,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
         scroll.setOnScrollChangeListener((v,x,y,ox,oy)->pinned.setVisibility(y>calendar.getTop()?View.VISIBLE:View.GONE));
@@ -220,7 +239,8 @@ public class Main extends Activity {
         for(int i=0;i<42;i++){
             if(i%7==0)row=box(days,true);
             LocalDate d=first.plusDays(i-offset);LinearLayout cell=box(row,false);weight(cell);cell.setGravity(17);cell.setMinimumHeight(dp(49));String h=visible(d);
-            if(d.equals(selected)||d.equals(LocalDate.now()))shape(cell,d.equals(selected)?0xffd4ebe2:0xffffffff,12,d.equals(LocalDate.now()));
+            boolean isSel=d.equals(selected),isToday=d.equals(LocalDate.now());
+            if(isSel||isToday)shape(cell,isSel?selectedBg:0xffffffff,6,isToday); // today outline and selection share one small corner radius
             int color=restDay(d)?red:ink;FrameLayout dayHead=new FrameLayout(this);cell.addView(dayHead,new LinearLayout.LayoutParams(-1,-2));
             TextView number=new TextView(this);number.setTextSize(18);number.setTextColor(color);number.setGravity(17);number.setText(""+d.getDayOfMonth());dayHead.addView(number);
             String ev=marked.get(d);
@@ -244,7 +264,7 @@ public class Main extends Activity {
         TextView lunarLabel=label(dates,"农历 "+lunarText(selected,true),14,green);lunarLabel.setGravity(Gravity.START);lunarLabel.setPadding(0,dp(4),0,0);
         String weekday="星期"+"日一二三四五六".charAt(selected.getDayOfWeek().getValue()%7);
         TextView weekLabel=label(headerRow,weekday,15,restDay(selected)?red:green);
-        shape(weekLabel,restDay(selected)?0xfffbeeed:0xffedf3ee,10,false);
+        shape(weekLabel,restDay(selected)?0xfffbeeed:soft,10,false);
         weekLabel.setPadding(dp(12),dp(4),dp(12),dp(4));
         String details=visible(selected),mine=marked.get(selected);boolean work=workDay(selected);
         int year=selected.getYear();
@@ -255,7 +275,7 @@ public class Main extends Activity {
             if(year>2027&&(enabled("美国")||enabled("新西兰")))notices.add("未来假期按现行规则推算"+(enabled("新西兰")&&year>2052?"，不含毛利新年":""));
         }
         if(details!=null||mine!=null||work||!notices.isEmpty()){
-            View divider=new View(this);divider.setBackgroundColor(0xffe7f1ea);
+            View divider=new View(this);divider.setBackgroundColor(panelBg);
             LinearLayout.LayoutParams divLp=new LinearLayout.LayoutParams(-1,dp(1));divLp.setMargins(0,dp(10),0,dp(8));detail.addView(divider,divLp);
         }
         if(details!=null)for(String line:details.split("\n")){
@@ -265,9 +285,9 @@ public class Main extends Activity {
             else detailRow(detail,red,red,null,line);
         }
         if(mine!=null)for(String line:mine.split("\n"))detailRow(detail,eventColor,eventColor,"纪念",line);
-        if(work)detailRow(detail,0xff8b9b93,0xff596b62,"中国","调休上班");
+        if(work)detailRow(detail,0xff8b9b93,muted,"中国","调休上班");
         for(String tipText:notices){
-            TextView tip=label(detail,tipText,13,0xff596b62);tip.setGravity(Gravity.START);tip.setPadding(0,dp(4),0,0);
+            TextView tip=label(detail,tipText,13,muted);tip.setGravity(Gravity.START);tip.setPadding(0,dp(4),0,0);
         }
         if(!enabled("中国")&&!enabled("新西兰")&&!enabled("美国"))return;
         LinearLayout upcoming=card(page);
@@ -276,27 +296,22 @@ public class Main extends Activity {
         for(int i=0;i<countries.length;i++){
             if(!enabled(countries[i]))continue;
             String[] info=nextHoliday(selected,countries[i]);
-            LinearLayout line=box(upcoming,true);line.setGravity(Gravity.CENTER_VERTICAL);line.setMinimumHeight(dp(40));
-            line.setPadding(dp(14),0,0,0);
-            TextView country=label(line,countries[i],15,accents[i]);country.setGravity(Gravity.START);country.setLayoutParams(new LinearLayout.LayoutParams(dp(64),-2));
-            TextView name=label(line,info[0],15,ink);weight(name);name.setGravity(Gravity.START);
+            LinearLayout line=detailRow(upcoming,marker[i],accents[i],countries[i],info[0]);line.setMinimumHeight(dp(40));
             TextView daysLeft=label(line,info[1],15,green);daysLeft.setGravity(Gravity.END);daysLeft.setMinWidth(dp(56));
         }    }
-    void detailRow(LinearLayout parent,int dotColor,int countryColor,String country,String text){
-        LinearLayout row=box(parent,true);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(3),0,dp(3));
+    /** One row layout for both the date detail and 最近假期, so dot, country and name columns line up. */
+    LinearLayout detailRow(LinearLayout parent,int dotColor,int countryColor,String country,String text){
+        LinearLayout row=box(parent,true);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(14),dp(3),0,dp(3));
         View dot=new View(this);shape(dot,dotColor,4,false);
         LinearLayout.LayoutParams dotLp=new LinearLayout.LayoutParams(dp(8),dp(8));dotLp.setMarginEnd(dp(10));row.addView(dot,dotLp);
-        if(country!=null){
-            TextView tag=label(row,country,15,countryColor);tag.setGravity(Gravity.START);tag.setLayoutParams(new LinearLayout.LayoutParams(dp(58),-2));
-        }
+        TextView tag=label(row,country==null?"":country,15,countryColor);tag.setGravity(Gravity.START);tag.setLayoutParams(new LinearLayout.LayoutParams(dp(58),-2));
         TextView title=label(row,text,15,ink);weight(title);title.setGravity(Gravity.START);
+        return row;
     }
     void heading(String s){TextView t=label(page,s,22,ink);t.setTypeface(null,Typeface.BOLD);t.setPadding(0,dp(14),0,dp(8));}
     void move(int n){move(n,false);}
     void move(int n,boolean vertical){
-        int scrollY=((ScrollView)page.getParent()).getScrollY();
         selected=selected.plusMonths(n);show();
-        if(scrollY!=0){ScrollView scroll=(ScrollView)page.getParent();scroll.post(()->scroll.scrollTo(0,scrollY));}
         if(!android.animation.ValueAnimator.areAnimatorsEnabled())return;
         if(vertical)grid.setTranslationY(n*dp(48));else grid.setTranslationX(n*dp(48));
         grid.setAlpha(.45f);grid.animate().translationX(0).translationY(0).alpha(1).setDuration(210).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
@@ -329,9 +344,9 @@ public class Main extends Activity {
     LinearLayout resultPanel(String title){
         LinearLayout panel=card(page);
         LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);params.topMargin=dp(16);panel.setLayoutParams(params);
-        shape(panel,0xffe7f1ea,18,false);section(panel,title);return panel;
+        shape(panel,panelBg,18,false);section(panel,title);return panel;
     }    void modeTab(LinearLayout switcher,String title,boolean active,Runnable onSelect){
-        TextView tab=label(switcher,title,15,active?green:0xff596b62);
+        TextView tab=label(switcher,title,15,active?green:muted);
         weight(tab);tab.setMinHeight(dp(42));
         if(active){shape(tab,0xffffffff,10,false);tab.setTypeface(null,Typeface.BOLD);}
         tab.setOnClickListener(v->onSelect.run());
@@ -421,7 +436,7 @@ public class Main extends Activity {
         LinearLayout container=pickerContainer(wheels);
         LinearLayout leapRow=box(container,true);leapRow.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams leapLp=new LinearLayout.LayoutParams(-2,-2);leapLp.gravity=Gravity.CENTER_HORIZONTAL;leapLp.topMargin=dp(8);leapRow.setLayoutParams(leapLp);
-        shape(leapRow,0xffedf3ee,12,false);leapRow.setPadding(dp(16),dp(4),dp(12),dp(4));
+        shape(leapRow,soft,12,false);leapRow.setPadding(dp(16),dp(4),dp(12),dp(4));
         TextView leapText=label(leapRow,"闰月",15,ink);leapText.setPadding(0,0,dp(8),0);
         Switch leap=new Switch(this);leap.setChecked(l[3]==1);leap.setContentDescription("闰月");leapRow.addView(leap);
         leapRow.setOnClickListener(v->leap.toggle());
@@ -436,7 +451,7 @@ public class Main extends Activity {
     }
     /** Segmented control in the house style; sel[0] holds the chosen index. */
     void segmented(LinearLayout parent,String[] labels,int[] sel,Runnable changed){
-        LinearLayout switcher=box(parent,true);shape(switcher,0xffedf3ee,14,false);switcher.setPadding(dp(4),dp(4),dp(4),dp(4));
+        LinearLayout switcher=box(parent,true);shape(switcher,soft,14,false);switcher.setPadding(dp(4),dp(4),dp(4),dp(4));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(12),0,dp(4));switcher.setLayoutParams(lp);
         Runnable[] refresh=new Runnable[1];
         refresh[0]=()->{switcher.removeAllViews();for(int t=0;t<labels.length;t++){int k=t;modeTab(switcher,labels[t],sel[0]==t,()->{sel[0]=k;refresh[0].run();changed.run();});}};
@@ -444,7 +459,8 @@ public class Main extends Activity {
     }
     void events(){
         java.util.List<String[]> list=loadEvents();LocalDate today=LocalDate.now();
-        if(list.isEmpty()){TextView hint=label(card(page),"还没有纪念日\n可添加生日、纪念日、倒计时或距今的日子",15,0xff596b62);hint.setPadding(0,dp(16),0,dp(16));}
+        if(list.isEmpty()){TextView hint=label(card(page),"还没有纪念日\n可添加生日、纪念日、倒计时或距今的日子",15,muted);hint.setPadding(0,dp(16),0,dp(16));}
+        java.util.List<View> rows=new java.util.ArrayList<>();
         for(int i=0;i<list.size();i++){
             String[] e=list.get(i);int type=e[0].charAt(0)-'0';LocalDate date=LocalDate.parse(e[1]);boolean lunarDate=isLunar(e);
             String[] st=lunarDate?eventStatus(type,date,today,n->lunarYearsLater(date,n)):eventStatus(type,date,today);
@@ -452,14 +468,65 @@ public class Main extends Activity {
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(10);item.setLayoutParams(lp);
             LinearLayout left=box(item,false);weight(left);
             TextView name=label(left,e[2],17,ink);name.setGravity(Gravity.START);name.setTypeface(null,Typeface.BOLD);
-            String since=type==1&&date.isBefore(today)?" · 已 "+ChronoUnit.DAYS.between(date,today)+" 天":"";
-            TextView sub=label(left,eventTypes[type]+" · "+eventDateText(date,lunarDate)+since,13,0xff596b62);sub.setGravity(Gravity.START);sub.setPadding(0,dp(4),0,0);
+            String since=type==1&&date.isBefore(today)?"\n已 "+ChronoUnit.DAYS.between(date,today)+" 天":"";
+            TextView sub=label(left,eventTypes[type]+" · "+eventDateText(date,lunarDate)+since,13,muted);sub.setGravity(Gravity.START);sub.setPadding(0,dp(4),0,0);
             LinearLayout right=box(item,false);right.setGravity(Gravity.END);right.setPadding(dp(12),0,0,0);
             label(right,st[0],12,green).setGravity(Gravity.END);
-            TextView value=label(right,st[1],20,st[0].startsWith("今天")||st[1].equals("今天")?red:st[0].equals("已经")?ink:green);value.setTypeface(null,Typeface.BOLD);value.setGravity(Gravity.END);
+            TextView value=label(right,st[1],20,st[0].startsWith("今天")||st[1].equals("今天")?red:green);value.setTypeface(null,Typeface.BOLD);value.setGravity(Gravity.END);
             int index=i;item.setContentDescription(e[2]+" "+eventTypes[type]+" "+eventDateText(date,lunarDate)+" "+st[0]+" "+st[1]);item.setOnClickListener(v->editEvent(index));
+            rows.add(item);
         }
-        compactAction("添加纪念日","plus",()->editEvent(-1));
+        for(int i=0;i<rows.size();i++)draggable(rows,i);
+    }
+    void reorderEvent(int from,int to){java.util.List<String[]> list=loadEvents();list.add(to,list.remove(from));saveEvents(list);show();}
+    static final int MOVE_UP=View.generateViewId(),MOVE_DOWN=View.generateViewId();
+    /** Long-press then drag; once the card passes 50% of a neighbour, the neighbour slides into the freed slot. */
+    void draggable(java.util.List<View> rows,int from){
+        View item=rows.get(from);int last=rows.size()-1;
+        float[] down={0};boolean[] dragging={false};int[] target={from};
+        item.setOnLongClickListener(v->{
+            dragging[0]=true;target[0]=from;v.getParent().requestDisallowInterceptTouchEvent(true);
+            v.setElevation(dp(8));v.animate().scaleX(1.03f).scaleY(1.03f).setDuration(120).start();
+            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);return true;
+        });
+        item.setOnTouchListener((v,ev)->{
+            int action=ev.getActionMasked();
+            if(action==MotionEvent.ACTION_DOWN){down[0]=ev.getRawY();return false;}
+            if(!dragging[0])return false;
+            int step=v.getHeight()+dp(10); // neighbours shift by the slot this card frees
+            if(action==MotionEvent.ACTION_MOVE){
+                float dy=Math.max(rows.get(0).getTop()-v.getTop(),Math.min(rows.get(last).getBottom()-v.getBottom(),ev.getRawY()-down[0]));
+                v.setTranslationY(dy);
+                // a neighbour gives way once this card's leading edge passes its midpoint
+                int t=from;
+                for(int k=from+1;k<=last;k++)if(v.getBottom()+dy>(rows.get(k).getTop()+rows.get(k).getBottom())/2f)t=k;
+                for(int k=from-1;k>=0;k--)if(v.getTop()+dy<(rows.get(k).getTop()+rows.get(k).getBottom())/2f)t=k;
+                if(t!=target[0]){
+                    target[0]=t;v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                    for(int k=0;k<rows.size();k++)if(k!=from)rows.get(k).animate().translationY(from<k&&k<=t?-step:t<=k&&k<from?step:0).setDuration(160).start();
+                }
+                return true;
+            }
+            if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
+                dragging[0]=false;int to=target[0];
+                v.animate().translationY(to>from?rows.get(to).getBottom()-v.getBottom():to<from?rows.get(to).getTop()-v.getTop():0).scaleX(1).scaleY(1).setDuration(160).withEndAction(()->{if(to!=from)reorderEvent(from,to);else v.setElevation(0);}).start();
+                return true;
+            }
+            return true;
+        });
+        // TalkBack users cannot drag, so offer 上移/下移 actions
+        item.setAccessibilityDelegate(new View.AccessibilityDelegate(){
+            public void onInitializeAccessibilityNodeInfo(View host,android.view.accessibility.AccessibilityNodeInfo info){
+                super.onInitializeAccessibilityNodeInfo(host,info);
+                if(from>0)info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(MOVE_UP,"上移"));
+                if(from<last)info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(MOVE_DOWN,"下移"));
+            }
+            public boolean performAccessibilityAction(View host,int id,Bundle args){
+                if(id==MOVE_UP&&from>0){reorderEvent(from,from-1);return true;}
+                if(id==MOVE_DOWN&&from<last){reorderEvent(from,from+1);return true;}
+                return super.performAccessibilityAction(host,id,args);
+            }
+        });
     }
     void editEvent(int index){
         java.util.List<String[]> list=loadEvents();
