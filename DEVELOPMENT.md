@@ -40,4 +40,5 @@
 
 - 为日期逻辑保留可运行的单元检查，覆盖周日开月、跨年切月、闰年、月末截断、逆序、零天、三国假期重合与调休。农历用独立历书的已知日期验证双向结果，包含春节和闰月。
 - 在 Windows 项目根目录运行 `gradlew.bat testDebugUnitTest assembleDebug`。安装 `app/build/outputs/apk/debug/app-debug.apk`，核对包名，断网冷启动。
+- 签名：`build.ps1` 用随仓库提交的 `signing/mycalendar.jks` 签名，各电脑打出的 APK 签名一致，可直接覆盖安装并保留纪念日等数据。缺少时报错提示先 `git pull`，不会新建钥匙。详细规则见 [CLAUDE.md](CLAUDE.md)。
 - 在设备上逐项验证四方向切月、跨年跳转、回到今天、三国假期详情、三个工具默认值与输入错误、旋转恢复和大字号。交付时记录 APK 路径、构建版本、测试设备及实际通过项。

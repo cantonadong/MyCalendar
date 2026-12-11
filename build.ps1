@@ -1,4 +1,4 @@
-param([string]$Sdk=$env:ANDROID_HOME,[string]$Jdk=$env:JAVA_HOME)
+﻿param([string]$Sdk=$env:ANDROID_HOME,[string]$Jdk=$env:JAVA_HOME)
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 $env:JAVA_HOME=$Jdk
@@ -24,7 +24,10 @@ Run "$bt/aapt2.exe" @('compile','--dir','app/src/main/res','-o',"$out/res.zip")
 Run "$bt/aapt2.exe" @('link','-A','app/src/main/assets/licenses',"$out/res.zip",'-I',$android,'--manifest','app/src/main/AndroidManifest.xml','-o',"$out/base.apk")
 Run jar @('uf',"$out/base.apk",'-C',"$out/dex",'classes.dex')
 Run "$bt/zipalign.exe" @('-f','4',"$out/base.apk","$out/aligned.apk")
-$key="$out/debug.jks"
-if(!(Test-Path $key)){Run keytool @('-genkeypair','-keystore',$key,'-storepass','android','-keypass','android','-alias','androiddebugkey','-keyalg','RSA','-validity','10000','-dname','CN=Android Debug')}
+# One signing key shared through git, so an APK built on any computer installs over the
+# previous one and keeps the app's data (a different key forces uninstall, which wipes it).
+# Never generate or swap the key here: see CLAUDE.md. A missing key means the repo is not synced.
+$key=Join-Path $PSScriptRoot 'signing/mycalendar.jks'
+if(!(Test-Path $key)){throw "signing/mycalendar.jks is missing: run git pull first. Do not create a new key (see CLAUDE.md)."}
 Run "$bt/apksigner.bat" @('sign','--ks',$key,'--ks-pass','pass:android','--out',"$out/MyCalendar.apk","$out/aligned.apk")
 Run "$bt/apksigner.bat" @('verify',"$out/MyCalendar.apk")

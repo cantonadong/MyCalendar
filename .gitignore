@@ -1,5 +1,6 @@
 build/*
 !build/MyCalendar.apk
 *.jks
+!signing/mycalendar.jks
 *.keystore
 local.properties

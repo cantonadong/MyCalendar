@@ -115,14 +115,29 @@ public class Main extends Activity {
     String[] nextHoliday(LocalDate from,String country){
         LocalDate next=null;
         String prefix=country+" · ";
+        // skip the rest of the holiday the selected date is already in (e.g. 1 月 1 日 → 不再显示 1 月 2 日的元旦)
+        LocalDate runEnd=from;
+        java.util.Set<String> current=holidayNames(from,prefix);
+        while(!current.isEmpty()){
+            java.util.Set<String> following=holidayNames(runEnd.plusDays(1),prefix);
+            following.retainAll(current);
+            if(following.isEmpty())break;
+            runEnd=runEnd.plusDays(1);current=following;
+        }
         for(java.util.Map.Entry<LocalDate,String> item:holidays.names.entrySet()){
             LocalDate date=item.getKey();
-            if(date.isAfter(from)&&(next==null||date.isBefore(next))&&item.getValue().contains(prefix))next=date;
+            if(date.isAfter(runEnd)&&(next==null||date.isBefore(next))&&item.getValue().contains(prefix))next=date;
         }
         if(next==null)return new String[]{"暂无后续假期资料",""};
         java.util.StringJoiner names=new java.util.StringJoiner("、");
         for(String line:holidays.names.get(next).split("\n"))if(line.startsWith(prefix))names.add(line.substring(prefix.length()));
         return new String[]{names.toString(),ChronoUnit.DAYS.between(from,next)+" 天"};
+    }
+    java.util.Set<String> holidayNames(LocalDate date,String prefix){
+        java.util.Set<String> result=new java.util.HashSet<>();
+        String all=holidays.names.get(date);
+        if(all!=null)for(String line:all.split("\n"))if(line.startsWith(prefix))result.add(line.substring(prefix.length()));
+        return result;
     }
     void chooseMonth(){
         LinearLayout wheels=new LinearLayout(this);wheels.setGravity(Gravity.CENTER);

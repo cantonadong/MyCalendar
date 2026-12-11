@@ -77,6 +77,10 @@ public class DisplayCheck {
         assertEquals(android.view.Gravity.CENTER,weekLabel.getGravity());
         assertFalse("0 天".equals(main.nextHoliday(LocalDate.of(2026,1,1),"中国")[1]));
         assertEquals("43 天",main.nextHoliday(LocalDate.of(2026,1,3),"中国")[1]);
+        String[] afterNewYear=main.nextHoliday(LocalDate.of(2027,1,1),"中国");
+        assertEquals("春节",afterNewYear[0]);
+        assertEquals("35 天",afterNewYear[1]);
+        assertEquals("春节",main.nextHoliday(LocalDate.of(2027,1,2),"中国")[0]);
         android.widget.TextView upcomingTitle=(android.widget.TextView)upcoming.getChildAt(0);
         assertEquals("最近假期",upcomingTitle.getText().toString());
         assertEquals(0,upcomingTitle.getPaddingLeft());
