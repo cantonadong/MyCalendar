@@ -44,13 +44,13 @@ final class HolidayFeed {
         JSONObject bundle=new JSONObject();
         for(int y=2026;y<=2027;y++)for(String cc:COUNTRIES)bundle.put(cc+"-"+y,fetch(cc,y));
         Holidays holidays=parse(bundle);
-        if(!ctx.getSharedPreferences("holidays",0).edit().putString("2026-27",bundle.toString()).commit())throw new IOException("Cache write failed");
+        if(!ctx.getSharedPreferences("holidays",0).edit().putString("2026-27",bundle.toString()).putLong("updated",System.currentTimeMillis()).commit())throw new IOException("Cache write failed");
         return holidays;
     }
-    static Holidays parse(JSONObject bundle)throws Exception{
-        Holidays h=new Holidays();
-        h.names.clear();
-        for(int decade=192;decade<=210;decade++){
+    static void ensureArchive(Holidays h,int year){
+        int decade=year/10;
+        if(decade<192||decade>210||h.archives.get(decade))return;
+        try{
             JSONArray records=new JSONArray(BundledHolidays.get("archive-"+decade));
             for(int i=0;i<records.length();i++){
                 JSONArray record=records.getJSONArray(i);
@@ -58,8 +58,11 @@ final class HolidayFeed {
                 if(record.getString(2).isEmpty())h.work.add(date);
                 else h.add(date,record.getString(1)+" · "+record.getString(2));
             }
-        }
-
+            h.archives.set(decade);
+        }catch(Exception e){throw new IllegalStateException("Invalid archive "+decade,e);}
+    }
+    static Holidays parse(JSONObject bundle)throws Exception{
+        Holidays h=new Holidays(false);
         for(int y=2026;y<=2027;y++)for(String cc:COUNTRIES){
             String data=bundle.getString(cc+"-"+y);
             boolean cn=cc.equals("CN"),us=cc.equals("US");

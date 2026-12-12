@@ -11,11 +11,11 @@ New-Item -Force -Type Directory "$out/classes","$out/dex" | Out-Null
 # Embed the offline snapshot so cold start does not depend on Android asset discovery.
 $generated=Join-Path $out 'BundledHolidays.java'
 $cases=foreach($file in Get-ChildItem app/src/main/assets/holidays -Filter *.json){
-    $encoded=[Convert]::ToBase64String([IO.File]::ReadAllBytes($file.FullName))
+    $encoded=[IO.File]::ReadAllText($file.FullName).Replace('\','\\').Replace('"','\"').Replace("`r",'\r').Replace("`n",'\n')
     'case "'+$file.BaseName+'": value="'+$encoded+'"; break;'
 }
-$source=@("package com.cantonadong.mycalendar;", "final class BundledHolidays {", "static String get(String key){String value; switch(key){")+$cases+@("default: throw new IllegalArgumentException(key);}", "return new String(android.util.Base64.decode(value,0),java.nio.charset.StandardCharsets.UTF_8);}}")
-[IO.File]::WriteAllLines($generated,$source,[Text.Encoding]::ASCII)
+$source=@("package com.cantonadong.mycalendar;", "final class BundledHolidays {", "static String get(String key){String value; switch(key){")+$cases+@("default: throw new IllegalArgumentException(key);}", "return value;}}")
+[IO.File]::WriteAllLines($generated,$source,[Text.UTF8Encoding]::new($false))
 $sources=@($generated)+@(Get-ChildItem app/src/main/java -Recurse -Filter *.java | ForEach-Object FullName)
 Run javac (@('-encoding','UTF-8','--release','8','-classpath',$android,'-d',"$out/classes")+$sources)
 Run jar @('cf',"$out/classes.jar",'-C',"$out/classes",'.')

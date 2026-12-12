@@ -11,7 +11,7 @@ import java.util.function.Consumer;
 
 public class Main extends Activity {
     LocalDate selected=LocalDate.now(),start,end;
-    Holidays holidays=new Holidays();
+    Holidays holidays;
     boolean updating;
     void refreshHolidays(){refreshHolidays(true);}
     // manual=false: silent weekly auto update on launch
@@ -22,7 +22,6 @@ public class Main extends Activity {
         new Thread(()->{
             try{
                 Holidays updated=HolidayFeed.refresh(this);
-                getSharedPreferences("holidays",0).edit().putLong("updated",System.currentTimeMillis()).apply();
                 runOnUiThread(()->{updating=false;holidays=updated;if(!isDestroyed()){if(tool==0)show();if(manual)Toast.makeText(this,"三国假期已更新",Toast.LENGTH_SHORT).show();}});
             }catch(Exception e){runOnUiThread(()->{updating=false;if(manual&&!isDestroyed())Toast.makeText(this,"更新失败，继续使用已保存的假期",Toast.LENGTH_LONG).show();});}
         }).start();
@@ -102,15 +101,19 @@ public class Main extends Activity {
         return getSharedPreferences("display",0).getBoolean(country,true);
     }
     String visible(LocalDate date){
+        HolidayFeed.ensureArchive(holidays,date.getYear());
         String all=holidays.names.get(date);
         if(all==null)return null;
         java.util.StringJoiner result=new java.util.StringJoiner("\n");
         for(String line:all.split("\n"))if(enabled(line.substring(0,line.indexOf(" · "))))result.add(line);
         return result.length()==0?null:result.toString();
     }
-    boolean workDay(LocalDate date){return enabled("中国")&&holidays.work.contains(date);}
+    boolean workDay(LocalDate date){HolidayFeed.ensureArchive(holidays,date.getYear());return holidays.work.contains(date)&&enabled("中国");}
     boolean restDay(LocalDate date){
-        return visible(date)!=null||(date.getDayOfWeek().getValue()>=6&&!workDay(date));
+        return restDay(date,visible(date));
+    }
+    boolean restDay(LocalDate date,String holiday){
+        return holiday!=null||(date.getDayOfWeek().getValue()>=6&&!workDay(date));
     }
     String[] nextHoliday(LocalDate from,String country){
         LocalDate next=null;
@@ -124,9 +127,16 @@ public class Main extends Activity {
             if(following.isEmpty())break;
             runEnd=runEnd.plusDays(1);current=following;
         }
-        for(java.util.Map.Entry<LocalDate,String> item:holidays.names.entrySet()){
-            LocalDate date=item.getKey();
-            if(date.isAfter(runEnd)&&(next==null||date.isBefore(next))&&item.getValue().contains(prefix))next=date;
+        boolean china=country.equals("中国");
+        LocalDate after=runEnd.plusDays(1);
+        int first=Math.max(after.getYear(),china?2007:1926);
+        for(int decade=first/10;decade<=(china?202:210)&&next==null;decade++){
+            HolidayFeed.ensureArchive(holidays,decade*10);
+            LocalDate lower=LocalDate.of(decade*10,1,1);
+            for(java.util.Map.Entry<LocalDate,String> item:holidays.names.tailMap(after.isAfter(lower)?after:lower,true).entrySet()){
+                if(item.getKey().getYear()/10!=decade)break;
+                if(item.getValue().contains(prefix)){next=item.getKey();break;}
+            }
         }
         if(next==null)return new String[]{"暂无后续假期资料",""};
         java.util.StringJoiner names=new java.util.StringJoiner("、");
@@ -135,6 +145,7 @@ public class Main extends Activity {
     }
     java.util.Set<String> holidayNames(LocalDate date,String prefix){
         java.util.Set<String> result=new java.util.HashSet<>();
+        HolidayFeed.ensureArchive(holidays,date.getYear());
         String all=holidays.names.get(date);
         if(all!=null)for(String line:all.split("\n"))if(line.startsWith(prefix))result.add(line.substring(prefix.length()));
         return result;
@@ -251,12 +262,14 @@ public class Main extends Activity {
         scroll.setOnScrollChangeListener((v,x,y,ox,oy)->pinned.setVisibility(y>calendar.getTop()?View.VISIBLE:View.GONE));
         LinearLayout days=box(calendar,false);grid=days;LocalDate first=selected.withDayOfMonth(1);int offset=first.getDayOfWeek().getValue()%7;
         java.util.Map<LocalDate,String> marked=eventsBetween(first.minusDays(offset),first.plusDays(41-offset));
+        LocalDate today=LocalDate.now();
+        int detailIndex=page.getChildCount();
         for(int i=0;i<42;i++){
             if(i%7==0)row=box(days,true);
             LocalDate d=first.plusDays(i-offset);LinearLayout cell=box(row,false);weight(cell);cell.setGravity(17);cell.setMinimumHeight(dp(49));String h=visible(d);
-            boolean isSel=d.equals(selected),isToday=d.equals(LocalDate.now());
+            boolean isSel=d.equals(selected),isToday=d.equals(today);
             if(isSel||isToday)shape(cell,isSel?selectedBg:0xffffffff,6,isToday); // today outline and selection share one small corner radius
-            int color=restDay(d)?red:ink;FrameLayout dayHead=new FrameLayout(this);cell.addView(dayHead,new LinearLayout.LayoutParams(-1,-2));
+            int color=restDay(d,h)?red:ink;FrameLayout dayHead=new FrameLayout(this);cell.addView(dayHead,new LinearLayout.LayoutParams(-1,-2));
             TextView number=new TextView(this);number.setTextSize(18);number.setTextColor(color);number.setGravity(17);number.setText(""+d.getDayOfMonth());dayHead.addView(number);
             String ev=marked.get(d);
             if(ev!=null){View dot=new View(this);shape(dot,eventColor,5,false);FrameLayout.LayoutParams at=new FrameLayout.LayoutParams(dp(8),dp(8),Gravity.TOP|Gravity.LEFT);at.setMargins(dp(3),dp(2),0,0);dayHead.addView(dot,at);}
@@ -266,9 +279,25 @@ public class Main extends Activity {
                     View dot=new View(this);shape(dot,marker[j],5,false);LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(dp(8),dp(8));size.setMargins(0,dp(2),dp(2),0);badges.addView(dot,size);
                 }
             }TextView sub=label(cell,h!=null?h.split(" · ")[1].split("\n")[0]:ev!=null?ev.split("\n")[0]:workDay(d)?"班":lunarText(d,false),11,color==red?red:h==null&&ev!=null?eventColor:green);sub.setSingleLine();sub.setEllipsize(android.text.TextUtils.TruncateAt.END);if(d.getMonth()!=selected.getMonth())cell.setAlpha(.47f);
-            cell.setContentDescription(solarText(d)+" "+lunarText(d,true)+" "+(h==null?"":h)+(ev==null?"":" 纪念日 "+ev));cell.setOnClickListener(v->{selected=d;show();});
+            cell.setContentDescription(solarText(d)+" "+lunarText(d,true)+" "+(h==null?"":h)+(ev==null?"":" 纪念日 "+ev));
+            cell.setOnClickListener(v->{
+                LocalDate previous=selected;
+                selected=d;
+                if(d.getMonth()!=previous.getMonth()||!today.equals(LocalDate.now())){show();return;}
+                if(d.equals(previous))return;
+                int index=offset+previous.getDayOfMonth()-1;
+                View old=((ViewGroup)days.getChildAt(index/7)).getChildAt(index%7);
+                if(previous.equals(today))shape(old,0xffffffff,6,true);
+                else old.setBackground(null);
+                shape(cell,selectedBg,6,isToday);
+                page.removeViews(detailIndex,page.getChildCount()-detailIndex);
+                showDetails(marked.get(d));
+            });
         }
 
+        showDetails(marked.get(selected));
+    }
+    void showDetails(String mine){
         LinearLayout detail=card(page);
         LinearLayout.LayoutParams detailInset=new LinearLayout.LayoutParams(-1,-2);detailInset.setMargins(dp(14),dp(12),dp(14),0);detail.setLayoutParams(detailInset);
         detail.setPadding(dp(16),dp(14),dp(16),dp(14));
@@ -278,10 +307,12 @@ public class Main extends Activity {
         TextView dateTitle=label(dates,solarText(selected),18,ink);dateTitle.setTypeface(null,Typeface.BOLD);dateTitle.setGravity(Gravity.START);
         TextView lunarLabel=label(dates,"农历 "+lunarText(selected,true),14,green);lunarLabel.setGravity(Gravity.START);lunarLabel.setPadding(0,dp(4),0,0);
         String weekday="星期"+"日一二三四五六".charAt(selected.getDayOfWeek().getValue()%7);
-        TextView weekLabel=label(headerRow,weekday,15,restDay(selected)?red:green);
-        shape(weekLabel,restDay(selected)?0xfffbeeed:soft,10,false);
+        String details=visible(selected);
+        boolean rest=restDay(selected,details);
+        TextView weekLabel=label(headerRow,weekday,15,rest?red:green);
+        shape(weekLabel,rest?0xfffbeeed:soft,10,false);
         weekLabel.setPadding(dp(12),dp(4),dp(12),dp(4));
-        String details=visible(selected),mine=marked.get(selected);boolean work=workDay(selected);
+        boolean work=workDay(selected);
         int year=selected.getYear();
         java.util.List<String> notices=new java.util.ArrayList<>();
         if(year<1926||year>2100)notices.add("该年假期资料未收录");

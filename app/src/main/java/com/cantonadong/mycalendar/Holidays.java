@@ -3,7 +3,8 @@ import java.time.*;
 import java.util.*;
 
 final class Holidays {
-    final Map<LocalDate,String> names=new HashMap<>();
+    final NavigableMap<LocalDate,String> names=new TreeMap<>();
+    final BitSet archives=new BitSet();
     final Set<LocalDate> work=new HashSet<>();
     void add(LocalDate d,String s){names.merge(d,s,(a,b)->a+"\n"+b);}
     void range(int m,int start,int end,String name){for(int i=start;i<=end;i++)add(LocalDate.of(2026,m,i),"中国 · "+name);}
@@ -13,7 +14,9 @@ final class Holidays {
         int weekday=actual.getDayOfWeek().getValue();
         if(weekday>=6)add(actual.plusDays(us?(weekday==6?-1:1):(paired?2:8-weekday)),name+"（补休）");
     }
-    Holidays(){
+    Holidays(){this(true);}
+    Holidays(boolean defaults){
+        if(!defaults)return;
         range(1,1,3,"元旦");range(2,15,23,"春节");range(4,4,6,"清明");range(5,1,5,"劳动节");range(6,19,21,"端午");range(9,25,27,"中秋");range(10,1,7,"国庆");
         for(String day:"01-04 02-14 02-28 05-09 09-20 10-10".split(" "))work.add(LocalDate.parse("2026-"+day));
         for(int y=2025;y<=2027;y++){

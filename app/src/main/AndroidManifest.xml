@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.cantonadong.mycalendar" android:versionCode="12" android:versionName="2.2">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.cantonadong.mycalendar" android:versionCode="15" android:versionName="2.5">
  <uses-permission android:name="android.permission.INTERNET"/>
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="32"/>
  <application android:icon="@drawable/calendar_icon" android:label="日历" android:theme="@style/CalendarTheme">

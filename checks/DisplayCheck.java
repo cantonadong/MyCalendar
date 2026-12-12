@@ -11,6 +11,18 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=34)
 public class DisplayCheck {
+    @Test public void sameMonthTapReusesGridAndUpdatesDetails(){
+        Main main=Robolectric.buildActivity(Main.class).setup().get();
+        main.selected=LocalDate.of(2026,12,31);
+        main.show();
+        android.view.ViewGroup grid=(android.view.ViewGroup)main.grid;
+        android.view.View oldDetail=main.page.getChildAt(main.page.getChildCount()-2);
+        ((android.view.ViewGroup)grid.getChildAt(0)).getChildAt(2).performClick();
+        assertSame(grid,main.grid);
+        assertEquals(LocalDate.of(2026,12,1),main.selected);
+        assertNull(oldDetail.getParent());
+        assertEquals("1 天",main.nextHoliday(LocalDate.of(2029,12,31),"美国")[1]);
+    }
     @Test public void calendarRestDaysCountdownAndPicker(){
         Main main=Robolectric.buildActivity(Main.class).setup().get();
         assertTrue(main.restDay(LocalDate.of(2026,12,12)));
