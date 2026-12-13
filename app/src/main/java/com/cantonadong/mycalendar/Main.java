@@ -218,19 +218,39 @@ public class Main extends Activity {
         button.setContentDescription(index>0&&index<4?titles[index]:tabs[index]);button.setOnClickListener(v->openTab(index));
     }
     void monthHeader(){
-        RelativeLayout bar=new RelativeLayout(this);bar.setBackgroundColor(tint);page.addView(bar,new LinearLayout.LayoutParams(-1,-2));
-        TextView title=new TextView(this);title.setId(View.generateViewId());title.setText(selected.getYear()+" 年 "+selected.getMonthValue()+" 月");
-        title.setTextSize(23);title.setTextColor(ink);title.setTypeface(null,Typeface.BOLD);title.setGravity(Gravity.CENTER);
+        // one horizontal row, baseline-aligned: [left label | title | chevron ... 今天]. The two sides share the leftover
+        // width equally, so the title stays centered and nothing beside it moves when the month name gets wider or narrower
+        LinearLayout bar=new LinearLayout(this);bar.setOrientation(LinearLayout.HORIZONTAL);bar.setBaselineAligned(true);bar.setBackgroundColor(tint);page.addView(bar,new LinearLayout.LayoutParams(-1,-2));
+        // left side: how far the selected day is from today (empty when today is selected)
+        TextView gap=new TextView(this);jump=gap;gap.setTextSize(15);gap.setTextColor(green);gap.setTypeface(null,Typeface.BOLD);gap.setSingleLine();
+        gap.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);gap.setIncludeFontPadding(false);gap.setPadding(dp(18),0,dp(4),0);
+        gap.setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP); // long gaps shrink instead of clipping
+        bar.addView(gap,new LinearLayout.LayoutParams(dp(32),dp(24),1)); // 32dp head start = the chevron's width, so the title stays centered
+        TextView title=new TextView(this);title.setText(selected.getYear()+" 年 "+selected.getMonthValue()+" 月");
+        title.setTextSize(23);title.setTextColor(ink);title.setTypeface(null,Typeface.BOLD);title.setGravity(Gravity.CENTER);title.setSingleLine();
         // 12dp above and below the text: the same gap the page uses between its other blocks
-        title.setIncludeFontPadding(false);title.setPadding(0,dp(12),0,dp(12));title.setMinHeight(dp(48));
-        RelativeLayout.LayoutParams centered=new RelativeLayout.LayoutParams(-2,-2);centered.addRule(RelativeLayout.CENTER_IN_PARENT);bar.addView(title,centered);
-        title.setOnClickListener(v->chooseMonth());
-        ImageButton down=new ImageButton(this,null,android.R.attr.borderlessButtonStyle);down.setImageResource(icon("chevron_down"));down.setColorFilter(green);down.setContentDescription("选择年月");
-        RelativeLayout.LayoutParams beside=new RelativeLayout.LayoutParams(dp(44),dp(48));beside.addRule(RelativeLayout.END_OF,title.getId());beside.addRule(RelativeLayout.CENTER_VERTICAL);
-        bar.addView(down,beside);down.setOnClickListener(v->chooseMonth());
-        ImageButton today=new ImageButton(this,null,android.R.attr.borderlessButtonStyle);today.setImageResource(icon("calendar_check"));today.setColorFilter(green);today.setContentDescription("回到今天");today.setTooltipText("回到今天");
-        RelativeLayout.LayoutParams right=new RelativeLayout.LayoutParams(dp(48),dp(48));right.addRule(RelativeLayout.ALIGN_PARENT_END);right.addRule(RelativeLayout.CENTER_VERTICAL);right.setMarginEnd(dp(6));bar.addView(today,right);
+        title.setIncludeFontPadding(false);title.setPadding(0,dp(12),0,dp(12));
+        bar.addView(title,new LinearLayout.LayoutParams(-2,-2));title.setOnClickListener(v->chooseMonth());
+        // the chevron glyph has 6dp of empty space on its left, which is the gap to the title; centered on the title's height
+        ImageView down=new ImageView(this);down.setImageResource(icon("chevron_down"));down.setColorFilter(green);down.setContentDescription("选择年月");down.setPadding(0,dp(4),dp(8),dp(4));
+        LinearLayout.LayoutParams beside=new LinearLayout.LayoutParams(dp(32),dp(32));beside.gravity=Gravity.CENTER_VERTICAL;bar.addView(down,beside);down.setOnClickListener(v->chooseMonth());
+        LinearLayout side=new LinearLayout(this);side.setOrientation(LinearLayout.HORIZONTAL);side.setGravity(Gravity.END);bar.addView(side,new LinearLayout.LayoutParams(0,-2,1));
+        // right side: always "今天"; a tap jumps back to today
+        TextView today=new TextView(this);today.setText("今天");today.setTextSize(15);today.setTextColor(green);today.setTypeface(null,Typeface.BOLD);today.setSingleLine();
+        today.setGravity(Gravity.CENTER);today.setIncludeFontPadding(false);today.setPadding(dp(14),dp(14),dp(14),dp(14));today.setContentDescription("回到今天");today.setTooltipText("回到今天");
+        android.util.TypedValue ripple=new android.util.TypedValue();getTheme().resolveAttribute(android.R.attr.selectableItemBackground,ripple,true);today.setBackgroundResource(ripple.resourceId);
+        LinearLayout.LayoutParams right=new LinearLayout.LayoutParams(-2,-2);right.setMarginEnd(dp(4));side.addView(today,right);
+        side.setBaselineAlignedChildIndex(0); // the row lines this group up by 今天's baseline
         today.setOnClickListener(v->{selected=LocalDate.now();show();});
+        updateJump();
+    }
+    TextView jump;
+    static String gapText(LocalDate from,LocalDate to){
+        long d=ChronoUnit.DAYS.between(from,to);
+        return d==0?"":d>0?d+" 天后":-d+" 天前";
+    }
+    void updateJump(){
+        if(jump==null)return;String t=gapText(LocalDate.now(),selected);jump.setText(t);jump.setContentDescription(t.isEmpty()?null:"距今天 "+t);
     }
     int shownTool=-1;
     void show(){
@@ -289,7 +309,7 @@ public class Main extends Activity {
                 View old=((ViewGroup)days.getChildAt(index/7)).getChildAt(index%7);
                 if(previous.equals(today))shape(old,0xffffffff,6,true);
                 else old.setBackground(null);
-                shape(cell,selectedBg,6,isToday);
+                shape(cell,selectedBg,6,isToday);updateJump();
                 page.removeViews(detailIndex,page.getChildCount()-detailIndex);
                 showDetails(marked.get(d));
             });
