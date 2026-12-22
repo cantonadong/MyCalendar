@@ -62,4 +62,58 @@ final class Lunar {
         long offset=0;for(int k=0;k<i;k++)offset+=length(y,k);
         return newYear(y).plusDays(offset+day-1);
     }
+    static final String[] TERMS="小寒 大寒 立春 雨水 惊蛰 春分 清明 谷雨 立夏 小满 芒种 夏至 小暑 大暑 立秋 处暑 白露 秋分 寒露 霜降 立冬 小雪 大雪 冬至".split(" ");
+    // Two 节气 per 公历 month, in the order above: earliest day of month each one falls on in 1900–2100.
+    static final int[] TERM_BASE={4,19,3,18,4,19,4,19,4,20,4,20,6,22,6,22,6,22,7,22,6,21,6,21};
+    // Per 公历 year 1900–2100: 2 bits per 节气 (小寒 lowest) = days after TERM_BASE.
+    // Generated from lunar_python and cross-checked against ephem: 1 of 4824 differs (1951 冬至, 3 s from midnight).
+    static final long[] TERM_DATA={
+        0x5aa665a65a56L,0x6aaaa6aa9a5aL,0xaaaaaabaaa6aL,0xaaabbabbafaaL,0x5aa665a65aabL,0x6aaaa6aa9a5aL,0xaaaaaaaaaa6aL,0xaaabbabbafaaL,0x5aa665a65aabL,0x6aaaa6aa9a5aL,
+        0xaaaaaaaaaa6aL,0xaaabbabbafaaL,0x56a665a65aabL,0x6aa6a6aa9a56L,0xaaaaaaaa9a5aL,0xaaabaabaaeaaL,0x569665a65aaaL,0x6aa6a6a69a56L,0x6aaaaaaa9a5aL,0xaaabaabaaeaaL,
+        0x569665a65aaaL,0x5aa6a6a65a56L,0x6aaaaaaa9a5aL,0xaaabaabaaa6aL,0x569665a65aaaL,0x5aa6a6a65a56L,0x6aaaa6aa9a5aL,0xaaabaabaaa6aL,0x555665a65aaaL,0x5aa665a65a56L,
+        0x6aaaa6aa9a5aL,0xaaaaaabaaa6aL,0x555665665aaaL,0x5aa665a65a56L,0x6aaaa6aa9a5aL,0xaaaaaaaaaa6aL,0x555665665aaaL,0x5aa665a65a56L,0x6aaaa6aa9a5aL,0xaaaaaaaaaa6aL,
+        0x555665665aaaL,0x5aa665a65a56L,0x6aaaa6aa9a5aL,0xaaaaaaaaaa6aL,0x555665655aaaL,0x569665a65a56L,0x6aa6a6aa9a56L,0xaaaaaaaa9a5aL,0x5556556559aaL,0x569665a65a55L,
+        0x6aa6a6a65a56L,0xaaaaaaaa9a5aL,0x5556556559aaL,0x569665a65a55L,0x5aa6a6a65a56L,0x6aaaa6aa9a5aL,0x5556556555aaL,0x569665a65a55L,0x5aa665a65a56L,0x6aaaa6aa9a5aL,
+        0x55555565556aL,0x555665665a55L,0x5aa665a65a56L,0x6aaaa6aa9a5aL,0x55555565556aL,0x555665665a55L,0x5aa665a65a56L,0x6aaaa6aa9a5aL,0x55555555556aL,0x555665665a55L,
+        0x5aa665a65a56L,0x6aaaa6aa9a5aL,0x55555555556aL,0x555665655a55L,0x5aa665a65a56L,0x6aa6a6aa9a5aL,0x55555555456aL,0x555655655a55L,0x5a9665a65a56L,0x6aa6a6a69a56L,
+        0x55555555456aL,0x555655655a55L,0x569665a65a56L,0x6aa6a6a65a56L,0x55555155455aL,0x555655655955L,0x569665a65a55L,0x5aa6a5a65a56L,0x15555155455aL,0x555555655555L,
+        0x569665665a55L,0x5aa665a65a56L,0x15555155455aL,0x555555655515L,0x555665665a55L,0x5aa665a65a56L,0x15555155455aL,0x555555555515L,0x555665665a55L,0x5aa665a65a56L,
+        0x15555155455aL,0x555555555515L,0x555665665a55L,0x5aa665a65a56L,0x15555155455aL,0x555555555515L,0x555655655a55L,0x5aa665a65a56L,0x15515155455aL,0x555555554515L,
+        0x555655655a55L,0x5a9665a65a56L,0x15515151455aL,0x555551554515L,0x555655655a55L,0x569665a65a56L,0x155151510556L,0x555551554505L,0x555655655955L,0x569665665a55L,
+        0x155110510556L,0x155551554505L,0x555555655555L,0x569665665a55L,0x55110510556L,0x155551554505L,0x555555555515L,0x555665665a55L,0x55110510556L,0x155551554505L,
+        0x555555555515L,0x555665665a55L,0x55110510556L,0x155551554505L,0x555555555515L,0x555655655a55L,0x55110510556L,0x155551554505L,0x555555555515L,0x555655655a55L,
+        0x55110510556L,0x155151514505L,0x555555554515L,0x555655655a55L,0x54110510556L,0x155151510505L,0x555551554515L,0x555655655a55L,0x14110110556L,0x155110510501L,
+        0x555551554505L,0x555555655555L,0x14110110555L,0x155110510501L,0x555551554505L,0x555555555555L,0x14110110555L,0x55110510501L,0x155551554505L,0x555555555555L,
+        0x110110555L,0x55110510501L,0x155551554505L,0x555555555515L,0x110110555L,0x55110510501L,0x155551554505L,0x555555555515L,0x100100555L,0x55110510501L,
+        0x155151514505L,0x555555555515L,0x100100555L,0x54110510501L,0x155151514505L,0x555551554515L,0x100100555L,0x54110510501L,0x155150510505L,0x555551554515L,
+        0x100100555L,0x14110110501L,0x155110510505L,0x555551554505L,0x100055L,0x14110110500L,0x155110510501L,0x555551554505L,0x55L,0x14110110500L,
+        0x55110510501L,0x155551554505L,0x55L,0x110110500L,0x55110510501L,0x155551554505L,0x15L,0x100110500L,0x55110510501L,0x155551554505L,
+        0x555555555515L};
+    /** 节气 on this 公历 date, or null. */
+    static String term(LocalDate d){
+        int y=d.getYear()-1900;
+        if(y<0||y>=TERM_DATA.length)return null;
+        for(int i=d.getMonthValue()*2-2,end=i+2;i<end;i++)
+            if(d.getDayOfMonth()==TERM_BASE[i]+(int)(TERM_DATA[y]>>2*i&3))return TERMS[i];
+        return null;
+    }
+    /** Traditional 农历 festival on this date, or null; leap months have none. */
+    static String festival(LocalDate d){
+        int[] l=of(d);if(l==null)return null;
+        // 除夕 is the day before 正月初一, whether 腊月 has 29 or 30 days
+        if(l[1]==11&&l[2]>=29){int[] next=of(d.plusDays(1));if(next==null||next[0]!=l[0])return "除夕";}
+        if(l[3]==1)return null;
+        switch((l[1]+1)*100+l[2]){
+            case 101:return "春节";
+            case 115:return "元宵";
+            case 202:return "龙抬头";
+            case 505:return "端午";
+            case 707:return "七夕";
+            case 715:return "中元";
+            case 815:return "中秋";
+            case 909:return "重阳";
+            case 1208:return "腊八";
+            default:return null;
+        }
+    }
 }

@@ -29,6 +29,12 @@ public class CalendarCheck {
         assert java.util.Arrays.equals(Lunar.of(LocalDate.of(2020,5,23)),new int[]{2020,3,1,1});
         assert java.util.Arrays.equals(Lunar.of(LocalDate.of(1900,1,1)),new int[]{1899,11,1,0});
         assert Lunar.toSolar(2024,1,true,1)==null&&Lunar.toSolar(2023,1,true,1).equals(LocalDate.of(2023,3,22));
+        assert "冬至".equals(Lunar.term(LocalDate.of(2026,12,22)))&&Lunar.term(LocalDate.of(2026,12,23))==null;
+        assert "清明".equals(Lunar.term(LocalDate.of(2026,4,5)))&&"立春".equals(Lunar.term(LocalDate.of(2025,2,3)));
+        assert Lunar.term(LocalDate.of(1899,12,22))==null&&Lunar.term(LocalDate.of(2101,1,5))==null;
+        assert "除夕".equals(Lunar.festival(LocalDate.of(2027,2,5)))&&"春节".equals(Lunar.festival(LocalDate.of(2027,2,6)));
+        assert "七夕".equals(Lunar.festival(LocalDate.of(2026,8,19)))&&"重阳".equals(Lunar.festival(LocalDate.of(2026,10,18)));
+        assert "端午".equals(Lunar.festival(LocalDate.of(2025,5,31)))&&Lunar.festival(LocalDate.of(2025,8,8))==null; // 闰六月
         System.out.println("CalendarCheck passed");
     }
 }

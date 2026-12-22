@@ -42,6 +42,13 @@ public class Main extends Activity {
         String month=(l[3]==1?"闰":"")+months[l[1]]+"月",name=lunarDayName(l[2]);
         return full?l[0]+"年"+month+name:l[2]==1?month:name;
     }
+    /** 传统节日 and 节气 of the day joined by " · " (festival first), or "" on an ordinary day. */
+    static String lunarNote(LocalDate d){
+        String festival=Lunar.festival(d),term=Lunar.term(d);
+        return festival==null?term==null?"":term:term==null?festival:festival+" · "+term;
+    }
+    /** Second line of a day cell: 传统节日, else 节气, else the 农历 day. */
+    String cellLunar(LocalDate d){String note=lunarNote(d);return note.isEmpty()?lunarText(d,false):note.split(" · ")[0];}
     TextView label(LinearLayout p,String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setGravity(17);p.addView(t);return t;}
     void shape(View v,int color,int radius,boolean outline){GradientDrawable bg=new GradientDrawable();bg.setColor(color);bg.setCornerRadius(dp(radius));if(outline)bg.setStroke(dp(1),green);v.setBackground(bg);}
     LinearLayout box(LinearLayout parent,boolean horizontal){LinearLayout l=new LinearLayout(this);l.setOrientation(horizontal?0:1);parent.addView(l);return l;}
@@ -298,8 +305,8 @@ public class Main extends Activity {
                 for(int j=1;j<3;j++)if(h.contains(countries[j]+" · ")){
                     View dot=new View(this);shape(dot,marker[j],5,false);LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(dp(8),dp(8));size.setMargins(0,dp(2),dp(2),0);badges.addView(dot,size);
                 }
-            }TextView sub=label(cell,h!=null?h.split(" · ")[1].split("\n")[0]:ev!=null?ev.split("\n")[0]:workDay(d)?"班":lunarText(d,false),11,color==red?red:h==null&&ev!=null?eventColor:green);sub.setSingleLine();sub.setEllipsize(android.text.TextUtils.TruncateAt.END);if(d.getMonth()!=selected.getMonth())cell.setAlpha(.47f);
-            cell.setContentDescription(solarText(d)+" "+lunarText(d,true)+" "+(h==null?"":h)+(ev==null?"":" 纪念日 "+ev));
+            }TextView sub=label(cell,h!=null?h.split(" · ")[1].split("\n")[0]:ev!=null?ev.split("\n")[0]:workDay(d)?"班":cellLunar(d),11,color==red?red:h==null&&ev!=null?eventColor:green);sub.setSingleLine();sub.setEllipsize(android.text.TextUtils.TruncateAt.END);if(d.getMonth()!=selected.getMonth())cell.setAlpha(.47f);
+            cell.setContentDescription(solarText(d)+" "+lunarText(d,true)+" "+lunarNote(d)+" "+(h==null?"":h)+(ev==null?"":" 纪念日 "+ev));
             cell.setOnClickListener(v->{
                 LocalDate previous=selected;
                 selected=d;
@@ -325,7 +332,8 @@ public class Main extends Activity {
         LinearLayout headerRow=box(detail,true);headerRow.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout dates=box(headerRow,false);weight(dates);
         TextView dateTitle=label(dates,solarText(selected),18,ink);dateTitle.setTypeface(null,Typeface.BOLD);dateTitle.setGravity(Gravity.START);
-        TextView lunarLabel=label(dates,"农历 "+lunarText(selected,true),14,green);lunarLabel.setGravity(Gravity.START);lunarLabel.setPadding(0,dp(4),0,0);
+        String note=lunarNote(selected);
+        TextView lunarLabel=label(dates,"农历 "+lunarText(selected,true)+(note.isEmpty()?"":" · "+note),14,green);lunarLabel.setGravity(Gravity.START);lunarLabel.setPadding(0,dp(4),0,0);
         String weekday="星期"+"日一二三四五六".charAt(selected.getDayOfWeek().getValue()%7);
         String details=visible(selected);
         boolean rest=restDay(selected,details);
