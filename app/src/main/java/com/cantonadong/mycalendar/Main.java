@@ -22,7 +22,7 @@ public class Main extends Activity {
         new Thread(()->{
             try{
                 Holidays updated=HolidayFeed.refresh(this);
-                runOnUiThread(()->{updating=false;holidays=updated;if(!isDestroyed()){if(tool==0)show();if(manual)Toast.makeText(this,"三国假期已更新",Toast.LENGTH_SHORT).show();}});
+                runOnUiThread(()->{updating=false;holidays=updated;if(!isDestroyed()){if(tool==0){catchUp();show();}if(manual)Toast.makeText(this,"三国假期已更新",Toast.LENGTH_SHORT).show();}});
             }catch(Exception e){runOnUiThread(()->{updating=false;if(manual&&!isDestroyed())Toast.makeText(this,"更新失败，继续使用已保存的假期",Toast.LENGTH_LONG).show();});}
         }).start();
     }
@@ -32,9 +32,9 @@ public class Main extends Activity {
     final int green=0xff186457,tint=0xffdeebe4,soft=0xffedf3ee,selectedBg=0xffd4ebe2,panelBg=0xffe7f1ea,activeNav=0xffdbece1,muted=0xff596b62,paper=0xfff5f7f3,ripple=0x30186457;
     LinearLayout page; int tool; boolean backwards; String count="7"; float downX,downY; View grid;
     int dp(int x){return Math.round(getResources().getDisplayMetrics().density*x);}
-    public void onCreate(Bundle s){super.onCreate(s);holidays=HolidayFeed.load(this);if(s!=null){selected=LocalDate.parse(s.getString("date"));tool=s.getInt("tool");start=LocalDate.parse(s.getString("start"));end=LocalDate.parse(s.getString("end"));count=s.getString("count");backwards=s.getBoolean("back");}getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);show();
+    public void onCreate(Bundle s){super.onCreate(s);holidays=HolidayFeed.load(this);if(s!=null){selected=LocalDate.parse(s.getString("date"));tool=s.getInt("tool");start=LocalDate.parse(s.getString("start"));end=LocalDate.parse(s.getString("end"));count=s.getString("count");backwards=s.getBoolean("back");shownDay=LocalDate.parse(s.getString("shown",LocalDate.now().toString()));catchUp();}getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);show();
         if(System.currentTimeMillis()-getSharedPreferences("holidays",0).getLong("updated",0)>7*86400000L)refreshHolidays(false);}
-    protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("date",selected.toString());b.putInt("tool",tool);b.putString("start",(start==null?selected:start).toString());b.putString("end",(end==null?selected:end).toString());b.putString("count",count);b.putBoolean("back",backwards);}
+    protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("date",selected.toString());b.putInt("tool",tool);b.putString("start",(start==null?selected:start).toString());b.putString("end",(end==null?selected:end).toString());b.putString("count",count);b.putBoolean("back",backwards);if(shownDay!=null)b.putString("shown",shownDay.toString());}
     String solarText(LocalDate d){return d.getYear()+" 年 "+d.getMonthValue()+" 月 "+d.getDayOfMonth()+" 日";}
     String lunarDayName(int day){return day==10?"初十":day==20?"二十":day==30?"三十":(day<10?"初":day<20?"十":"廿")+digits.charAt(day%10);}
     String lunarText(LocalDate d,boolean full){
@@ -261,13 +261,22 @@ public class Main extends Activity {
         if(jump==null)return;String t=gapText(LocalDate.now(),selected);jump.setText(t);jump.setContentDescription(t.isEmpty()?null:"距今天 "+t);
     }
     int shownTool=-1;LocalDate shownDay;
-    /** Back in front on a later day: move the 今天 mark, and the selection too if it was still on the old today. */
-    protected void onResume(){
-        super.onResume();LocalDate now=LocalDate.now();
-        if(tool>1||now.equals(shownDay))return;
-        if(selected.equals(shownDay))selected=now;
-        show();
+    /** On a later day the selection moves along if it was still on the old today. */
+    void catchUp(){LocalDate now=LocalDate.now();if(!now.equals(shownDay)&&selected.equals(shownDay))selected=now;}
+    void refreshDay(){
+        if(LocalDate.now().equals(shownDay))return;
+        catchUp();if(tool<2)show();
     }
+    /** Midnight or a changed clock while the app stays in front. */
+    final android.content.BroadcastReceiver dayChange=new android.content.BroadcastReceiver(){
+        public void onReceive(android.content.Context c,android.content.Intent i){refreshDay();}
+    };
+    protected void onResume(){
+        super.onResume();refreshDay();
+        android.content.IntentFilter filter=new android.content.IntentFilter(android.content.Intent.ACTION_DATE_CHANGED);
+        filter.addAction(android.content.Intent.ACTION_TIME_CHANGED);filter.addAction(android.content.Intent.ACTION_TIMEZONE_CHANGED);registerReceiver(dayChange,filter);
+    }
+    protected void onPause(){super.onPause();unregisterReceiver(dayChange);}
     void show(){
         // a date tap or month change rebuilds the screen: keep the scroll position (same tab only) so nothing jumps
         int keepY=page!=null&&shownTool==tool?((ScrollView)page.getParent()).getScrollY():0;shownTool=tool;shownDay=LocalDate.now();
@@ -313,7 +322,7 @@ public class Main extends Activity {
                 for(int j=1;j<3;j++)if(h.contains(countries[j]+" · ")){
                     View dot=new View(this);shape(dot,marker[j],5,false);LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(dp(8),dp(8));size.setMargins(0,dp(2),dp(2),0);badges.addView(dot,size);
                 }
-            }TextView sub=label(cell,h!=null?h.split(" · ")[1].split("\n")[0]:ev!=null?ev.split("\n")[0]:workDay(d)?"班":cellLunar(d),11,color==red?red:h==null&&ev!=null?eventColor:green);sub.setSingleLine();sub.setEllipsize(android.text.TextUtils.TruncateAt.END);if(d.getMonth()!=selected.getMonth()){cell.setAlpha(.47f);cell.forceHasOverlappingRendering(false);} // nothing overlaps: fade without an extra buffer
+            }TextView sub=label(cell,h!=null?h.split(" · ")[1].split("\n")[0]:ev!=null?ev.split("\n")[0]:workDay(d)?"班":cellLunar(d),11,color==red?red:h==null&&ev!=null?eventColor:green);sub.setSingleLine();sub.setEllipsize(android.text.TextUtils.TruncateAt.END);if(d.getMonth()!=selected.getMonth()){cell.setAlpha(.47f);cell.forceHasOverlappingRendering(isToday);} // only the 今天 box has something under the text: otherwise fade without an extra buffer
             cell.setContentDescription(solarText(d)+" "+lunarText(d,true)+" "+lunarNote(d)+" "+(h==null?"":h)+(ev==null?"":" 纪念日 "+ev));
             cell.setOnClickListener(v->{
                 LocalDate previous=selected;
@@ -590,7 +599,9 @@ public class Main extends Activity {
                 return true;
             }
             if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
-                dragging[0]=false;int to=target[0];
+                // a gesture taken over by the system puts every card back
+                boolean cancelled=action==MotionEvent.ACTION_CANCEL;dragging[0]=false;int to=cancelled?from:target[0];
+                if(cancelled)for(View row:rows)if(row!=v)row.animate().translationY(0).setDuration(160).start();
                 v.animate().translationY(to>from?rows.get(to).getBottom()-v.getBottom():to<from?rows.get(to).getTop()-v.getTop():0).scaleX(1).scaleY(1).setDuration(160).withEndAction(()->{if(to!=from)reorderEvent(from,to);else v.setElevation(0);}).start();
                 return true;
             }

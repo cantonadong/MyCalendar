@@ -1,4 +1,4 @@
-param([string]$Sdk=$env:ANDROID_HOME,[string]$Jdk=$env:JAVA_HOME)
+﻿param([string]$Sdk=$env:ANDROID_HOME,[string]$Jdk=$env:JAVA_HOME)
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 $env:JAVA_HOME=$Jdk
