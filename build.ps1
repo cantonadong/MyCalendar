@@ -1,4 +1,4 @@
-﻿param([string]$Sdk=$env:ANDROID_HOME,[string]$Jdk=$env:JAVA_HOME)
+param([string]$Sdk=$env:ANDROID_HOME,[string]$Jdk=$env:JAVA_HOME)
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 $env:JAVA_HOME=$Jdk
@@ -19,7 +19,7 @@ $source=@("package com.cantonadong.mycalendar;", "final class BundledHolidays {"
 $sources=@($generated)+@(Get-ChildItem app/src/main/java -Recurse -Filter *.java | ForEach-Object FullName)
 Run javac (@('-encoding','UTF-8','--release','8','-classpath',$android,'-d',"$out/classes")+$sources)
 Run jar @('cf',"$out/classes.jar",'-C',"$out/classes",'.')
-Run "$bt/d8.bat" @('--min-api','26','--lib',$android,'--output',"$out/dex","$out/classes.jar")
+Run "$bt/d8.bat" @('--release','--min-api','26','--lib',$android,'--output',"$out/dex","$out/classes.jar")
 Run "$bt/aapt2.exe" @('compile','--dir','app/src/main/res','-o',"$out/res.zip")
 Run "$bt/aapt2.exe" @('link','-A','app/src/main/assets/licenses',"$out/res.zip",'-I',$android,'--manifest','app/src/main/AndroidManifest.xml','-o',"$out/base.apk")
 Run jar @('uf',"$out/base.apk",'-C',"$out/dex",'classes.dex')

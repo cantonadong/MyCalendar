@@ -181,7 +181,8 @@ public class Main extends Activity {
         for(char c:"日一二三四五六".toCharArray()){TextView t=label(row,""+c,14,(c=='日'||c=='六')?red:green);weight(t);t.setMinHeight(dp(38));}
         return row;
     }
-    int icon(String name){return getResources().getIdentifier("ic_"+name,"drawable",getPackageName());}
+    final java.util.Map<String,Integer> icons=new java.util.HashMap<>();
+    int icon(String name){return icons.computeIfAbsent(name,n->getResources().getIdentifier("ic_"+n,"drawable",getPackageName()));}
     LinearLayout card(LinearLayout parent){
         LinearLayout panel=box(parent,false);shape(panel,0xffffffff,18,false);
         panel.setPadding(dp(16),dp(12),dp(16),dp(12));return panel;
@@ -259,10 +260,17 @@ public class Main extends Activity {
     void updateJump(){
         if(jump==null)return;String t=gapText(LocalDate.now(),selected);jump.setText(t);jump.setContentDescription(t.isEmpty()?null:"距今天 "+t);
     }
-    int shownTool=-1;
+    int shownTool=-1;LocalDate shownDay;
+    /** Back in front on a later day: move the 今天 mark, and the selection too if it was still on the old today. */
+    protected void onResume(){
+        super.onResume();LocalDate now=LocalDate.now();
+        if(tool>1||now.equals(shownDay))return;
+        if(selected.equals(shownDay))selected=now;
+        show();
+    }
     void show(){
         // a date tap or month change rebuilds the screen: keep the scroll position (same tab only) so nothing jumps
-        int keepY=page!=null&&shownTool==tool?((ScrollView)page.getParent()).getScrollY():0;shownTool=tool;
+        int keepY=page!=null&&shownTool==tool?((ScrollView)page.getParent()).getScrollY():0;shownTool=tool;shownDay=LocalDate.now();
         grid=null;ScrollView scroll=new ScrollView(this);
         if(keepY>0)scroll.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener(){
             public boolean onPreDraw(){scroll.getViewTreeObserver().removeOnPreDrawListener(this);scroll.scrollTo(0,keepY);return false;} // skip the frame drawn at the top
@@ -305,7 +313,7 @@ public class Main extends Activity {
                 for(int j=1;j<3;j++)if(h.contains(countries[j]+" · ")){
                     View dot=new View(this);shape(dot,marker[j],5,false);LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(dp(8),dp(8));size.setMargins(0,dp(2),dp(2),0);badges.addView(dot,size);
                 }
-            }TextView sub=label(cell,h!=null?h.split(" · ")[1].split("\n")[0]:ev!=null?ev.split("\n")[0]:workDay(d)?"班":cellLunar(d),11,color==red?red:h==null&&ev!=null?eventColor:green);sub.setSingleLine();sub.setEllipsize(android.text.TextUtils.TruncateAt.END);if(d.getMonth()!=selected.getMonth())cell.setAlpha(.47f);
+            }TextView sub=label(cell,h!=null?h.split(" · ")[1].split("\n")[0]:ev!=null?ev.split("\n")[0]:workDay(d)?"班":cellLunar(d),11,color==red?red:h==null&&ev!=null?eventColor:green);sub.setSingleLine();sub.setEllipsize(android.text.TextUtils.TruncateAt.END);if(d.getMonth()!=selected.getMonth()){cell.setAlpha(.47f);cell.forceHasOverlappingRendering(false);} // nothing overlaps: fade without an extra buffer
             cell.setContentDescription(solarText(d)+" "+lunarText(d,true)+" "+lunarNote(d)+" "+(h==null?"":h)+(ev==null?"":" 纪念日 "+ev));
             cell.setOnClickListener(v->{
                 LocalDate previous=selected;
@@ -388,7 +396,7 @@ public class Main extends Activity {
         selected=selected.plusMonths(n);show();
         if(!android.animation.ValueAnimator.areAnimatorsEnabled())return;
         if(vertical)grid.setTranslationY(n*dp(48));else grid.setTranslationX(n*dp(48));
-        grid.setAlpha(.45f);grid.animate().translationX(0).translationY(0).alpha(1).setDuration(210).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        grid.setAlpha(.45f);grid.animate().translationX(0).translationY(0).alpha(1).setDuration(210).setInterpolator(new android.view.animation.DecelerateInterpolator()).withLayer().start();
     }
     boolean tracking,swiped;
     public boolean dispatchTouchEvent(MotionEvent event){

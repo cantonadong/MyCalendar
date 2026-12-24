@@ -1,4 +1,4 @@
-﻿# MyCalendar Android 开发指南
+# MyCalendar Android 开发指南
 
 需求基线见 [need.txt](need.txt)。当前仓库仅有需求文件，本指南中的技术选型和未明确的交互细节作为首版开发约定。
 
@@ -44,3 +44,7 @@
 - 在 Windows 项目根目录运行 `gradlew.bat testDebugUnitTest assembleDebug`。安装 `app/build/outputs/apk/debug/app-debug.apk`，核对包名，断网冷启动。
 - 签名：`build.ps1` 用随仓库提交的 `signing/mycalendar.jks` 签名，各电脑打出的 APK 签名一致，可直接覆盖安装并保留纪念日等数据。缺少时报错提示先 `git pull`，不会新建钥匙。详细规则见 [CLAUDE.md](CLAUDE.md)。
 - 在设备上逐项验证四方向切月、跨年跳转、回到今天、三国假期详情、三个工具默认值与输入错误、旋转恢复和大字号。交付时记录 APK 路径、构建版本、测试设备及实际通过项。
+
+## 优化记录
+
+- 2.8（2026-12-24）：过了零点再回到前台时，月历和纪念日刷新“今天”，原来选中今天的跟着移到新的今天；切月动画改用硬件层，非本月日期的半透明不再单独占图层；图标资源 id 只查一次；d8 改为发布模式。
